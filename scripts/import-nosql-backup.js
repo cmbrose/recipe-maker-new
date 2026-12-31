@@ -61,7 +61,7 @@ function prepareRecords(collections) {
       records[name].push({ id, ...convertValue(fields) });
     }
   }
-  if (legacyMenus.length !== 2 || records.Menu.length !== 2) throw new Error('Unexpected legacy menus');
+  if (legacyMenus.length !== 2) throw new Error('Unexpected legacy menus');
   const byLegacy = new Map();
   for (const recipe of records.Recipe) {
     if (recipe.legacyId === undefined || recipe.legacyId === null) continue;

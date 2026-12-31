@@ -3,10 +3,18 @@ import type { Menu, CreateMenuInput, UpdateMenuInput } from '@/types/menu';
 import type { Recipe } from '@/types/recipe';
 import { getRecipesByIds } from './recipe-service';
 
-export async function listMenus(): Promise<Menu[]> {
-  return (await listDocuments<Menu>('Menu')).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+function toMenu(menu: Menu): Menu {
+  const { id, name, recipeIds, createdAt, updatedAt } = menu;
+  return { id, name, recipeIds, createdAt, updatedAt };
 }
-export async function getMenu(id: string): Promise<Menu | null> { return getDocument<Menu>('Menu', id); }
+
+export async function listMenus(): Promise<Menu[]> {
+  return (await listDocuments<Menu>('Menu')).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map(toMenu);
+}
+export async function getMenu(id: string): Promise<Menu | null> {
+  const menu = await getDocument<Menu>('Menu', id);
+  return menu ? toMenu(menu) : null;
+}
 export async function getMenuWithRecipes(id: string): Promise<(Menu & { recipes: Recipe[] }) | null> {
   const menu = await getMenu(id);
   if (!menu) return null;
@@ -17,33 +25,33 @@ export async function createMenu(input: CreateMenuInput): Promise<Menu> {
   const now = new Date();
   const menu: Menu = { id: newId(), name: input.name, recipeIds: input.recipeIds || [], createdAt: now, updatedAt: now };
   await createDocument('Menu', menu);
-  return menu;
+  return toMenu(menu);
 }
 export async function updateMenu(input: UpdateMenuInput): Promise<Menu> {
   const { id, ...data } = input;
   const changes = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
   const menu = await mutateDocument<Menu>('Menu', id, current => ({ ...current, ...changes, updatedAt: new Date() }));
   if (!menu) throw new Error('Menu not found');
-  return menu;
+  return toMenu(menu);
 }
 export async function deleteMenu(id: string): Promise<void> { await deleteDocument('Menu', id); }
 export async function addRecipeToMenu(menuId: string, recipeId: string): Promise<Menu> {
   const menu = await mutateDocument<Menu>('Menu', menuId, current => current.recipeIds.includes(recipeId) ? current :
     { ...current, recipeIds: [...current.recipeIds, recipeId], updatedAt: new Date() });
   if (!menu) throw new Error('Menu not found');
-  return menu;
+  return toMenu(menu);
 }
 export async function removeRecipeFromMenu(menuId: string, recipeId: string): Promise<Menu> {
   const menu = await mutateDocument<Menu>('Menu', menuId, current => ({
     ...current, recipeIds: current.recipeIds.filter(id => id !== recipeId), updatedAt: new Date(),
   }));
   if (!menu) throw new Error('Menu not found');
-  return menu;
+  return toMenu(menu);
 }
 export async function clearMenu(id: string): Promise<Menu> { return updateMenu({ id, recipeIds: [] }); }
 export async function reorderMenuRecipes(id: string, recipeIds: string[]): Promise<Menu> { return updateMenu({ id, recipeIds }); }
 export async function getMenusContainingRecipe(id: string): Promise<Menu[]> {
-  return (await listDocuments<Menu>('Menu')).filter(menu => menu.recipeIds.includes(id));
+  return (await listDocuments<Menu>('Menu')).filter(menu => menu.recipeIds.includes(id)).map(toMenu);
 }
 export async function removeRecipeFromAllMenus(id: string): Promise<void> {
   for (const menu of await getMenusContainingRecipe(id)) await removeRecipeFromMenu(menu.id, id);

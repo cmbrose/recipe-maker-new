@@ -144,7 +144,7 @@ jobs:
             --output tsv)
           if [ -n "$DATABASE_HEALTH_PROBE_TOKEN" ]; then
             case "$DATABASE_HEALTH_PROBE_TOKEN" in
-              *[!A-Za-z0-9_-]*) echo "Invalid SQL readiness token format" >&2; exit 1 ;;
+              *[!A-Za-z0-9_-]*) echo "Invalid database readiness token format" >&2; exit 1 ;;
             esac
             printf 'header = \"Authorization: Bearer %s\"\n' "$DATABASE_HEALTH_PROBE_TOKEN" | \
               curl --config - --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "https://$FQDN/api/ready"

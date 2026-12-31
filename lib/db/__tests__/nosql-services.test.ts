@@ -1,11 +1,12 @@
-import { listRecipes, updateRecipe } from '@/lib/services/recipe-service';
-import { addRecipeToMenu, getMenuWithRecipes } from '@/lib/services/menu-service';
+import { getRecipe, getRecipesByIds, listRecipes, updateRecipe } from '@/lib/services/recipe-service';
+import { addRecipeToMenu, getMenu, getMenuWithRecipes } from '@/lib/services/menu-service';
 import { isEmailAllowed } from '@/lib/services/user-service';
 import { listDocuments, getDocument, mutateDocument } from '@/lib/db/nosql';
 
 jest.mock('@/lib/db/nosql', () => ({
   listDocuments: jest.fn(), getDocument: jest.fn(), mutateDocument: jest.fn(),
   createDocument: jest.fn(), deleteDocument: jest.fn(), newId: jest.fn(),
+  normalizeId: jest.requireActual('@/lib/db/nosql').normalizeId,
 }));
 const list = jest.mocked(listDocuments);
 const get = jest.mocked(getDocument);
@@ -29,12 +30,26 @@ it('updates recipes through an optimistic mutation', async () => {
 });
 
 it('preserves menu recipe order and avoids duplicate additions', async () => {
-  const menu = { id: '1'.repeat(24), name: 'menu', recipeIds: ['b', 'a'], createdAt: new Date(), updatedAt: new Date() };
+  const a = 'a'.repeat(24), b = 'b'.repeat(24);
+  const menu = { id: '1'.repeat(24), name: 'menu', recipeIds: [b, a], createdAt: new Date(), updatedAt: new Date() };
   get.mockResolvedValue(menu);
-  list.mockResolvedValue([{ id: 'a', createdAt: new Date() }, { id: 'b', createdAt: new Date() }]);
-  expect((await getMenuWithRecipes(menu.id))?.recipes.map(recipe => recipe.id)).toEqual(['b', 'a']);
+  list.mockResolvedValue([{ id: a, createdAt: new Date() }, { id: b, createdAt: new Date() }]);
+  expect((await getMenuWithRecipes(menu.id))?.recipes.map(recipe => recipe.id)).toEqual([b, a]);
   mutate.mockImplementation(async (_name, _id, fn) => fn(menu as never));
-  expect((await addRecipeToMenu(menu.id, 'a')).recipeIds).toEqual(['b', 'a']);
+  expect((await addRecipeToMenu(menu.id, a)).recipeIds).toEqual([b, a]);
+});
+
+it('hides legacy fields from returned recipes and menus without changing stored documents', async () => {
+  const recipe = { id: 'a'.repeat(24), name: 'Test', createdAt: new Date(), updatedAt: new Date(), legacyId: 42 };
+  const menu = { id: 'b'.repeat(24), name: 'Menu', recipeIds: [recipe.id], createdAt: new Date(), updatedAt: new Date(), legacyField: true };
+  get.mockResolvedValueOnce(recipe).mockResolvedValueOnce(menu);
+  list.mockResolvedValue([recipe]);
+  expect(await getRecipe(recipe.id)).not.toHaveProperty('legacyId');
+  expect(await getMenu(menu.id)).not.toHaveProperty('legacyField');
+  expect((await getRecipesByIds([recipe.id.toUpperCase()]))[0]).not.toHaveProperty('legacyId');
+  expect(recipe.legacyId).toBe(42);
+  expect(menu.legacyField).toBe(true);
+  await expect(getRecipesByIds(['invalid'])).rejects.toThrow('Invalid document ID');
 });
 
 it('fails closed if the allowlist query fails', async () => {

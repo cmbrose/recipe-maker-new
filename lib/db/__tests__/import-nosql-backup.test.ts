@@ -16,6 +16,7 @@ it('preserves documents and only excludes verified duplicate legacy menus', () =
     Menu: [
       { _id: oid('2'), name: 'one', recipeIds: ['1'.repeat(24)] },
       { _id: oid('3'), name: 'two', recipeIds: [] },
+      { _id: oid('5'), name: 'new', recipeIds: [] },
       { _id: 'old-one', name: 'one', recipeIds: ['10'] },
       { _id: 'old-two', name: 'two', recipeIds: [] },
     ],
@@ -23,8 +24,8 @@ it('preserves documents and only excludes verified duplicate legacy menus', () =
   };
   expect(prepareRecords(collections)).toMatchObject({
     Recipe: [{ id: '1'.repeat(24), legacyId: 10, createdAt: '1970-01-01T00:00:00.000Z' }],
-    Menu: [{ id: '2'.repeat(24) }, { id: '3'.repeat(24) }],
+    Menu: [{ id: '2'.repeat(24) }, { id: '3'.repeat(24) }, { id: '5'.repeat(24) }],
   });
-  collections.Menu[2].recipeIds = ['11'];
+  collections.Menu[3].recipeIds = ['11'];
   expect(() => prepareRecords(collections)).toThrow('not an unambiguous duplicate');
 });

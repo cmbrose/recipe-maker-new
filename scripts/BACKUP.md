@@ -14,6 +14,8 @@ backup identity has data reader on that database and blob read/write (not
 delete) on `nosql-production-backups`. The storage account has versioning and
 90-day blob and container soft delete, but no immutability or expiration.
 The authenticated storage endpoint is public, not a private endpoint.
+The production app's managed identity was verified with a read-only request to
+the staging database; production itself still uses Mongo.
 
 The separate `recipe-maker-nosql-backup` job runs daily at 09:30 UTC and has
 failure and missed-run alerts. It writes canonical sorted JSON, checksums and
@@ -30,9 +32,13 @@ database remains in place; do not delete it without approval. The existing
 Mongo backup retains both excluded legacy menus. Backups may contain data
 affected by the historical compromise.
 
-`scripts/restore-nosql-backup.js` only restores to that fixed drill database
-and refuses a nonempty target. It requires a CLI identity with scoped NoSQL
-write and Blob read permissions. It never overwrites existing records:
+`scripts/restore-nosql-backup.js` defaults to that fixed drill database and
+refuses a nonempty target. It also accepts a separately provisioned empty
+`recipe-maker-restore-<unique lowercase alphanumeric suffix of 6-32 characters>`
+database via `NOSQL_RESTORE_DATABASE`, including for future cutover backups.
+It requires a CLI identity with scoped NoSQL write and Blob read permissions.
+It never overwrites existing records. The existing drill is already populated,
+so a new target requires separate approval and provisioning:
 
 ```bash
 BACKUP_PREFIX='<verified-nosql-backup-prefix>' node scripts/restore-nosql-backup.js --apply

@@ -22,10 +22,21 @@ function verifyBackup(content, expected) {
   return rows;
 }
 
+function validateRestore(source, target) {
+  if (source !== 'recipe-maker' && !/^recipe-maker-cutover-[a-z0-9]{6,32}$/.test(source)) {
+    throw new Error('Invalid backup database');
+  }
+  if (target !== 'recipe-maker-restore-drill' && !/^recipe-maker-restore-[a-z0-9]{6,32}$/.test(target)) {
+    throw new Error('Invalid restore database');
+  }
+}
+
 async function main() {
   if (process.argv.length !== 3 || process.argv[2] !== '--apply') throw new Error('Explicit --apply required');
   const prefix = process.env.BACKUP_PREFIX || '';
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(prefix)) throw new Error('Invalid backup prefix');
+  const target = process.env.NOSQL_RESTORE_DATABASE || 'recipe-maker-restore-drill';
+  validateRestore('recipe-maker', target);
   const token = execFileSync('az', ['account', 'get-access-token', '--resource', 'https://storage.azure.com/', '--query', 'accessToken', '-o', 'tsv'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const base = `https://recipemakerbackupcentral.blob.core.windows.net/nosql-production-backups/${prefix}`;
   async function download(file) {
@@ -34,11 +45,12 @@ async function main() {
     return response.text();
   }
   const manifest = JSON.parse(await download('manifest.json'));
-  if (manifest.format !== 'recipe-nosql-json-v1' || manifest.database !== 'recipe-maker') throw new Error('Invalid backup manifest');
+  if (manifest.format !== 'recipe-nosql-json-v1') throw new Error('Invalid backup manifest');
+  validateRestore(manifest.database, target);
   const records = {};
   for (const name of names) records[name] = verifyBackup(await download(`${name}.json`), manifest.collections?.[name]);
   const client = new CosmosClient({ endpoint: 'https://recipe-maker-nosql-prod.documents.azure.com:443/', aadCredentials: new AzureCliCredential() });
-  const db = client.database('recipe-maker-restore-drill');
+  const db = client.database(target);
   for (const name of names) {
     const result = await db.container(name).items.query('SELECT VALUE COUNT(1) FROM c').fetchAll();
     if (result.resources[0] !== 0) throw new Error('Restore target is not empty');
@@ -57,4 +69,4 @@ async function main() {
   }
 }
 if (require.main === module) main().catch(() => { console.error('Restore drill failed; sensitive details suppressed. Inspect target before retrying.'); process.exitCode = 1; });
-module.exports = { verifyBackup };
+module.exports = { validateRestore, verifyBackup };

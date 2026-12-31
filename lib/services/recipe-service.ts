@@ -1,5 +1,12 @@
-import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId } from '@/lib/db/nosql';
+import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
 import type { Recipe, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult } from '@/types/recipe';
+
+function toRecipe(recipe: Recipe): Recipe {
+  const { id, name, prepTime, cookTime, totalTime, servings, ingredients, directions, previewUrl,
+    source, sourceKind, tags, notes, lastViewed, createdAt, updatedAt } = recipe;
+  return { id, name, prepTime, cookTime, totalTime, servings, ingredients, directions, previewUrl,
+    source, sourceKind, tags, notes, lastViewed, createdAt, updatedAt };
+}
 
 export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeListResult> {
   const { search, tags, sourceKind, sort = 'created-desc', page = 1, limit = 20 } = filters;
@@ -27,27 +34,29 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeLi
     const diff = b.createdAt.getTime() - a.createdAt.getTime();
     return direction === 'asc' ? -diff : diff;
   });
-  return { recipes: recipes.slice((page - 1) * limit, page * limit), total: recipes.length, page, limit, totalPages: Math.ceil(recipes.length / limit) };
+  return { recipes: recipes.slice((page - 1) * limit, page * limit).map(toRecipe), total: recipes.length, page, limit, totalPages: Math.ceil(recipes.length / limit) };
 }
 
 export async function getRecipe(id: string): Promise<Recipe | null> {
-  return getDocument<Recipe>('Recipe', id);
+  const recipe = await getDocument<Recipe>('Recipe', id);
+  return recipe ? toRecipe(recipe) : null;
 }
 
 export async function getRecipesByIds(ids: string[]): Promise<Recipe[]> {
-  const requested = new Set(ids);
-  return (await listDocuments<Recipe>('Recipe')).filter(recipe => requested.has(recipe.id));
+  const requested = new Set(ids.map(normalizeId));
+  return (await listDocuments<Recipe>('Recipe')).filter(recipe => requested.has(recipe.id)).map(toRecipe);
 }
 
 export async function getRecipeByUrl(url: string): Promise<Recipe | null> {
-  return (await listDocuments<Recipe>('Recipe', { query: 'SELECT * FROM c WHERE c.source = @url', parameters: [{ name: '@url', value: url }] }))[0] ?? null;
+  const recipe = (await listDocuments<Recipe>('Recipe', { query: 'SELECT * FROM c WHERE c.source = @url', parameters: [{ name: '@url', value: url }] }))[0];
+  return recipe ? toRecipe(recipe) : null;
 }
 
 export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
   const now = new Date();
   const recipe: Recipe = { ...input, id: newId(), tags: input.tags || [], notes: input.notes || [], createdAt: now, updatedAt: now };
   await createDocument('Recipe', recipe);
-  return recipe;
+  return toRecipe(recipe);
 }
 
 export async function updateRecipe(input: UpdateRecipeInput): Promise<Recipe> {
@@ -55,7 +64,7 @@ export async function updateRecipe(input: UpdateRecipeInput): Promise<Recipe> {
   const changes = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
   const recipe = await mutateDocument<Recipe>('Recipe', id, current => ({ ...current, ...changes, updatedAt: new Date() }));
   if (!recipe) throw new Error('Recipe not found');
-  return recipe;
+  return toRecipe(recipe);
 }
 
 export async function markRecipeAsViewed(id: string): Promise<void> {
@@ -87,9 +96,9 @@ export async function searchRecipesByQuery(query: string, filters: Omit<RecipeFi
 
 export async function getRecentlyViewedRecipes(limit = 10): Promise<Recipe[]> {
   return (await listDocuments<Recipe>('Recipe')).filter(recipe => recipe.lastViewed != null)
-    .sort((a, b) => b.lastViewed!.getTime() - a.lastViewed!.getTime()).slice(0, limit);
+    .sort((a, b) => b.lastViewed!.getTime() - a.lastViewed!.getTime()).slice(0, limit).map(toRecipe);
 }
 
 export async function getRecentlyCreatedRecipes(limit = 10): Promise<Recipe[]> {
-  return (await listDocuments<Recipe>('Recipe')).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
+  return (await listDocuments<Recipe>('Recipe')).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit).map(toRecipe);
 }

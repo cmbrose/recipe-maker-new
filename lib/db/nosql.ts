@@ -53,8 +53,9 @@ export function newId(): string {
   return randomBytes(12).toString('hex');
 }
 
-function checkId(id: string): void {
-  if (!/^[a-f0-9]{24}$/.test(id)) throw new Error('Invalid document ID');
+export function normalizeId(id: string): string {
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw new Error('Invalid document ID');
+  return id.toLowerCase();
 }
 
 export async function listDocuments<T extends StoredDocument>(name: Collection, query: SqlQuerySpec = { query: 'SELECT * FROM c' }): Promise<T[]> {
@@ -63,7 +64,7 @@ export async function listDocuments<T extends StoredDocument>(name: Collection, 
 }
 
 export async function getDocument<T extends StoredDocument>(name: Collection, id: string): Promise<T | null> {
-  checkId(id);
+  id = normalizeId(id);
   try {
     const { resource } = await container(name).item(id, id).read<WireDocument>();
     return resource ? decode<T>(resource) : null;
@@ -74,12 +75,12 @@ export async function getDocument<T extends StoredDocument>(name: Collection, id
 }
 
 export async function createDocument<T extends StoredDocument>(name: Collection, value: T): Promise<void> {
-  checkId(value.id);
+  if (normalizeId(value.id) !== value.id) throw new Error('Document ID must be lowercase');
   await container(name).items.create(encode(value));
 }
 
 export async function deleteDocument(name: Collection, id: string): Promise<void> {
-  checkId(id);
+  id = normalizeId(id);
   try {
     await container(name).item(id, id).delete();
   } catch (error) {
@@ -90,7 +91,7 @@ export async function deleteDocument(name: Collection, id: string): Promise<void
 export async function mutateDocument<T extends StoredDocument>(
   name: Collection, id: string, mutate: (doc: T) => T,
 ): Promise<T | null> {
-  checkId(id);
+  id = normalizeId(id);
   const item = container(name).item(id, id);
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
