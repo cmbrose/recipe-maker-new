@@ -32,6 +32,22 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Validate backend configuration
+        env:
+          BACKEND: ${{ vars.PRODUCTION_DATA_BACKEND }}
+          SQL_HEALTH_PROBE_TOKEN: ${{ secrets.SQL_HEALTH_PROBE_TOKEN }}
+        run: |
+          case "${BACKEND:-mongo}" in
+            mongo) ;;
+            sql)
+              if [[ ! "$SQL_HEALTH_PROBE_TOKEN" =~ ^[A-Za-z0-9_-]{43,128}$ ]]; then
+                echo "SQL readiness token is missing or invalid" >&2
+                exit 1
+              fi
+              ;;
+            *) echo "Invalid production backend" >&2; exit 1 ;;
+          esac
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -85,6 +101,9 @@ jobs:
           fi
 
       - name: Deploy to Container Apps
+        env:
+          BACKEND: ${{ vars.PRODUCTION_DATA_BACKEND }}
+          SQL_HEALTH_PROBE_TOKEN: ${{ secrets.SQL_HEALTH_PROBE_TOKEN }}
         run: |
           az containerapp secret set \
             --name ${{ env.APP_NAME }} \
@@ -96,6 +115,22 @@ jobs:
               google-client-id="${{ secrets.GOOGLE_CLIENT_ID }}" \
               google-client-secret="${{ secrets.GOOGLE_CLIENT_SECRET }}" \
             --output none
+
+          backend_env=(DATA_BACKEND=mongo)
+          if [ "${BACKEND:-mongo}" = sql ]; then
+            az containerapp secret set \
+              --name "${{ env.APP_NAME }}" \
+              --resource-group "${{ env.RESOURCE_GROUP }}" \
+              --secrets "sql-health-probe=$SQL_HEALTH_PROBE_TOKEN" \
+              --output none
+            backend_env=(
+              DATA_BACKEND=sql
+              SQL_SERVER=recipemaker-sql-central.database.windows.net
+              SQL_DATABASE=recipe-maker
+              SQL_IDENTITY_MODE=managed
+              SQL_HEALTH_PROBE_TOKEN=secretref:sql-health-probe
+            )
+          fi
 
           az containerapp update \
             --name ${{ env.APP_NAME }} \
@@ -109,6 +144,7 @@ jobs:
               GOOGLE_CLIENT_SECRET=secretref:google-client-secret \
               AUTH_URL=https://brose-recipes.com \
               NODE_ENV=production \
+              "${backend_env[@]}" \
             --cpu 1.0 \
             --memory 2.0Gi \
             --min-replicas 1 \
