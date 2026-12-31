@@ -16,7 +16,7 @@ import {
   validationErrorResponse,
   withErrorHandling,
 } from '@/lib/utils/api-response';
-import { getSession, requireAuth } from '@/lib/utils/auth';
+import { getAllowedSession, requireAuth } from '@/lib/utils/auth';
 import { readJsonBody } from '@/lib/utils/api-request';
 
 interface RouteParams {
@@ -39,7 +39,7 @@ export const GET = withErrorHandling(
     }
 
     // Only signed-in views count, so bots don't skew "recently viewed" (async, don't wait)
-    if (await getSession()) {
+    if (await getAllowedSession()) {
       markRecipeAsViewed(id).catch(console.error);
     }
 

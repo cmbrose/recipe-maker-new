@@ -21,9 +21,9 @@ export async function requireAuth() {
 }
 
 /**
- * Gets the current session or null if not authenticated
+ * Gets the current session only if its email is still on the allowlist.
  */
-export async function getSession() {
+export async function getAllowedSession() {
   const session = await auth();
   if (!session?.user?.email || !await isEmailAllowed(session.user.email)) return null;
   return session;

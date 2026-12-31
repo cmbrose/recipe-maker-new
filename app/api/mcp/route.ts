@@ -1,8 +1,9 @@
 import { createMcpHandler, hostHeaderValidationResponse, McpServer } from '@modelcontextprotocol/server';
 import { createMcpAuthGate, getMcpAuthConfig } from '@/lib/mcp/auth';
 import { MCP_TOOLS } from '@/lib/mcp/tools';
-import { assertBodySize, bodyTooLargeResponse, RequestBodyTooLargeError } from '@/lib/security/body-limit';
-import { rateLimit } from '@/lib/security/rate-limit';
+import { assertBodySize, RequestBodyTooLargeError } from '@/lib/security/body-limit';
+import { rateLimit, USER_REQUESTS_PER_MINUTE } from '@/lib/security/rate-limit';
+import { bodyTooLargeResponse, rateLimitResponse } from '@/lib/utils/api-response';
 
 const handler = createMcpHandler(() => {
   const server = new McpServer({ name: 'recipe-maker-server', version: '1.0.0' });
@@ -42,17 +43,14 @@ async function handle(request: Request): Promise<Response> {
     console.error('MCP authentication did not provide a verified identity');
     return Response.json({ error: 'Authentication unavailable' }, { status: 503 });
   }
-  const retryAfter = rateLimit(`mcp-user:${email}`, 120);
+  const retryAfter = rateLimit(`mcp-user:${email}`, USER_REQUESTS_PER_MINUTE);
   if (retryAfter) {
-    return Response.json(
-      { error: 'Too Many Requests', message: 'Rate limit exceeded' },
-      { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-    );
+    return rateLimitResponse(retryAfter);
   }
   try {
     await assertBodySize(request.clone());
   } catch (error) {
-    if (error instanceof RequestBodyTooLargeError) return bodyTooLargeResponse();
+    if (error instanceof RequestBodyTooLargeError) return bodyTooLargeResponse(error);
     throw error;
   }
   return handler.fetch(request, { authInfo: auth });

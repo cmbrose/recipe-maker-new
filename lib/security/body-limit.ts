@@ -30,10 +30,3 @@ export async function assertBodySize(request: Request): Promise<void> {
     reader.releaseLock();
   }
 }
-
-export function bodyTooLargeResponse(): Response {
-  return Response.json(
-    { error: 'Payload Too Large', message: 'Request body exceeds the 1 MiB limit' },
-    { status: 413 }
-  );
-}

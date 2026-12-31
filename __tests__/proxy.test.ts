@@ -1,9 +1,9 @@
 import { NextRequest } from 'next/server';
 import { proxy } from '@/proxy';
-import { sessionEmail } from '../session';
-import { MAX_REQUEST_BODY_BYTES } from '../body-limit';
+import { sessionEmail } from '@/lib/security/session';
+import { MAX_REQUEST_BODY_BYTES } from '@/lib/security/body-limit';
 
-jest.mock('../session', () => ({ sessionEmail: jest.fn() }));
+jest.mock('@/lib/security/session', () => ({ sessionEmail: jest.fn() }));
 
 beforeEach(() => jest.mocked(sessionEmail).mockReset());
 

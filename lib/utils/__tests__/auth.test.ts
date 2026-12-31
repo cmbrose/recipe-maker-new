@@ -1,5 +1,5 @@
 import { isEmailAllowed } from '@/lib/services/user-service';
-import { getSession, requireAuth } from '../auth';
+import { getAllowedSession, requireAuth } from '../auth';
 
 jest.mock('@/auth', () => ({ auth: jest.fn() }));
 jest.mock('@/lib/services/user-service', () => ({ isEmailAllowed: jest.fn() }));
@@ -22,6 +22,6 @@ it('rechecks the allowlist for each write and for view timestamp updates', async
   jest.mocked(isEmailAllowed).mockResolvedValueOnce(true).mockResolvedValue(false);
   expect(await requireAuth()).toBeNull();
   expect((await requireAuth())?.status).toBe(403);
-  expect(await getSession()).toBeNull();
+  expect(await getAllowedSession()).toBeNull();
   expect(isEmailAllowed).toHaveBeenCalledTimes(3);
 });

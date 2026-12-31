@@ -18,7 +18,7 @@ jest.mock('jose', () => {
   };
 });
 jest.mock('@/lib/services/user-service', () => ({ isEmailAllowed: jest.fn() }));
-jest.mock('@/lib/security/rate-limit', () => ({ rateLimit: jest.fn(() => 0) }));
+jest.mock('@/lib/security/rate-limit', () => ({ rateLimit: jest.fn(() => 0), USER_REQUESTS_PER_MINUTE: 120 }));
 jest.mock('@/lib/services/recipe-service', () => ({
   listRecipes: jest.fn(),
   getRecipe: jest.fn(),

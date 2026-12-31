@@ -44,6 +44,17 @@ export function errorResponse(
   return NextResponse.json(response, { status });
 }
 
+export function bodyTooLargeResponse(error: RequestBodyTooLargeError): NextResponse {
+  return errorResponse('Payload Too Large', error.message, 413);
+}
+
+export function rateLimitResponse(retryAfter: number): NextResponse {
+  return NextResponse.json(
+    { error: 'Too Many Requests', message: 'Rate limit exceeded' },
+    { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+  );
+}
+
 /**
  * Handle validation errors from Zod
  */
@@ -97,7 +108,7 @@ export function withErrorHandling<T extends unknown[]>(
       return await handler(...args);
     } catch (error) {
       if (error instanceof RequestBodyTooLargeError) {
-        return errorResponse('Payload Too Large', error.message, 413);
+        return bodyTooLargeResponse(error);
       }
       if (error instanceof InvalidJsonBodyError) {
         return errorResponse('Invalid JSON', error.message, 400);
