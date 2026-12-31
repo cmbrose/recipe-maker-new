@@ -275,13 +275,20 @@ All environment variables are set automatically by the deployment workflow:
 | Variable | Source | Description |
 |----------|--------|-------------|
 | `COSMOS_DB_CONNECTION_STRING` | Auto-fetched from Azure | MongoDB connection string |
+| `COSMOS_DB_NAME` | Optional environment variable | Database name; defaults to `recipe-maker` |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Auto-fetched from Azure | App Insights connection |
 | `AUTH_SECRET` | GitHub Secret | NextAuth session encryption |
 | `GOOGLE_CLIENT_ID` | GitHub Secret | Google OAuth Client ID |
 | `GOOGLE_CLIENT_SECRET` | GitHub Secret | Google OAuth Client Secret |
 | `AUTH_URL` | Set by workflow | Production URL (`https://brose-recipes.com`) |
+| `MCP_AUTH_ISSUER` | GitHub variable | Auth0 issuer URL including its trailing slash |
+| `MCP_RESOURCE_URL` | GitHub variable | Exact MCP resource URL, `https://brose-recipes.com/api/mcp` |
 
 Secrets (`AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) are stored as **Container App secrets** (encrypted at rest) and referenced with `secretref:` in environment variables.
+
+Configure the Auth0 tenant and both MCP variables before enabling MCP; see
+`MCP_INTEGRATION.md`. If either variable is absent, MCP fails closed with
+HTTP 503. These variables are public identifiers, not credentials.
 
 ---
 

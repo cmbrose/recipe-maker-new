@@ -11,13 +11,16 @@ Each tool is a self-contained module that exports an `MCPTool` object with:
 ## Available Tools
 
 ### `list-recipes.ts`
-Lists recipes with filtering, sorting, and pagination. No authentication required.
+Lists recipes with filtering, sorting, and pagination.
 
 ### `get-recipe.ts`
-Retrieves full details of a single recipe by ID. No authentication required.
+Retrieves full details of a single recipe by ID.
 
 ### `create-recipe.ts`
-Creates a new recipe. **Requires authentication** - add tool name to `toolsRequiringAuth` array in `/app/api/mcp/route.ts`.
+Creates a new recipe.
+
+### `update-recipe.ts`
+Updates an existing recipe.
 
 ## Adding a New Tool
 
@@ -26,8 +29,7 @@ Creates a new recipe. **Requires authentication** - add tool name to `toolsRequi
 3. Implement the handler function
 4. Export the tool object
 5. Add it to the registry in `../tools.ts`
-6. If it requires auth, add the tool name to `toolsRequiringAuth` in `/app/api/mcp/route.ts`
-7. Update `/MCP_INTEGRATION.md` with documentation
+6. Update `/MCP_INTEGRATION.md` with documentation
 
 Example:
 
@@ -42,7 +44,6 @@ const myToolSchema = z.object({
 export const myTool: MCPTool<typeof myToolSchema> = {
   name: 'my_tool',
   description: 'What this tool does',
-  requiresAuthentication: false,
   inputSchema: myToolSchema,
   handler: async (args) => {
     // Implementation here
@@ -60,9 +61,8 @@ export const myTool: MCPTool<typeof myToolSchema> = {
 
 ## Authentication
 
-Some tools require authentication. The authentication check is performed in `/app/api/mcp/route.ts` in the `handleToolCall` function.
-
-To require authentication for a tool simply set `requiresAuth: true` in its McpTool definition.
+Every MCP request requires an OAuth access token. The check is performed
+before SDK dispatch in `/app/api/mcp/route.ts`; no individual tool can opt out.
 
 ## Return Format
 

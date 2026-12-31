@@ -1,369 +1,228 @@
-# Model Context Protocol (MCP) Integration
+# MCP integration
 
-This application exposes a Model Context Protocol (MCP) endpoint that allows LLM chat applications (like Claude Desktop, Cline, or other MCP-compatible clients) to access your recipe data through a standardized protocol.
+The MCP endpoint is `https://brose-recipes.com/api/mcp`. It uses the official
+SDK's Streamable HTTP transport and accepts OAuth access tokens for **every**
+operation, including listing tools and recipes. Browser NextAuth cookies are
+not MCP credentials. Authorized users can call `list_recipes`, `get_recipe`,
+`create_recipe`, and `update_recipe`. The SDK negotiates modern and supported
+legacy Streamable HTTP protocol versions.
 
-## Endpoint
+`list_recipes` accepts search, tags, source kind, sort, page and limit filters.
+`get_recipe` takes a recipe ID. `create_recipe` takes a name, ingredient groups
+and directions, with optional timing, servings, URLs, tags and notes.
+`update_recipe` takes an ID and optional replacement fields or indexed array
+updates. Clients receive the complete argument schemas through `tools/list`.
+Create and update responses link to the recipe on the configured MCP resource
+origin, so a staging deployment returns staging links rather than production links.
 
-The MCP server is available at:
-```
-POST http://localhost:3000/api/mcp
-```
+The server is an OAuth resource server, not an authorization server. It
+advertises its issuer through
+`/.well-known/oauth-protected-resource/api/mcp`, validates signed, expiring
+RFC 9068 access tokens and checks the existing email allowlist on every
+request. Removing an email from the allowlist immediately blocks future MCP
+requests, including those with otherwise valid tokens. The application does
+not issue or store OAuth tokens.
 
-Or in production:
-```
-POST https://your-domain.com/api/mcp
-```
+## Configure Auth0
 
-## Available Tools
+Create an Auth0 tenant and a Google social connection with your own Google
+OAuth credentials. This is separate from the website's NextAuth Google client.
+Confirm the tenant's pricing and client-registration features before use.
 
-> **Note:** Until MCP OAuth is added, only the read-only tools (`list_recipes`, `get_recipe`) are enabled. `create_recipe` and `update_recipe` are disabled.
+1. Create an Auth0 API with identifier
+   `https://brose-recipes.com/api/mcp`, signing algorithm RS256, token profile
+   `rfc9068_profile` or `rfc9068_profile_authz`, and scope `mcp:access`.
+   Enable the Resource Parameter Compatibility Profile and issuer in
+   authorization responses as described in the
+   [Auth0 MCP guide](https://auth0.com/ai/docs/mcp/get-started/authorization-for-your-mcp-server).
+   Ensure the API grants `mcp:access` to authorized users and clients. Enable
+   **Allow Offline Access** if clients should obtain refresh tokens; without it,
+   Claude may require another sign-in when its access token expires. Apply the
+   same setting separately to the staging API when testing refresh.
+2. Enable only the Google social connection for MCP clients. Disable account
+   linking for these users, and ensure the Auth0 primary profile's verified
+   email is sourced exclusively from that Google identity. Never allow users
+   or clients to edit the identity claim described below.
+3. Configure authorization-code flow with S256 PKCE, short-lived access tokens,
+   and strict client-specific redirect URI validation. Use standards-based
+   CIMD or a securely registered client as supported by the tenant and client.
+   Public-client refresh tokens must be rotated or sender-constrained; verify
+   the client and Auth0 settings support this before enabling offline access.
+   Auth0's dynamic CIMD is an early-access feature; verify availability and
+   exact discovery metadata in the tenant. Do not enable unrestricted
+   registration solely as a workaround for an incompatible client.
+4. Add and deploy this **Post Login Action**, then add it to the login flow.
+   Its security contract is required by the MCP server. The action only adds
+   the claim for the listed APIs and rejects profiles that aren't a single
+   verified Google identity. Add each isolated staging API identifier to the
+   list when it is configured and remove it when that API is retired. Verify
+   these Auth0 event fields with the actual tenant, including refresh-token
+   exchanges, before production:
 
-### `list_recipes`
+   ```javascript
+   exports.onExecutePostLogin = async (event, api) => {
+     const resources = [
+       'https://brose-recipes.com/api/mcp',
+       'https://recipe-maker-mcp-staging.proudglacier-af1367a2.centralus.azurecontainerapps.io/api/mcp',
+     ];
+     if (!resources.includes(event.resource_server?.identifier)) return;
+     const user = event.user;
+     if (
+       event.connection?.strategy !== 'google-oauth2' ||
+       !user.user_id?.startsWith('google-oauth2|') ||
+       user.identities?.length !== 1 ||
+       user.identities[0].provider !== 'google-oauth2' ||
+       user.email_verified !== true ||
+       !user.email
+     ) {
+       api.access.deny('A verified Google identity is required.');
+       return;
+     }
+     api.accessToken.setCustomClaim('https://brose-recipes.com/mcp/identity', {
+       email: user.email,
+       email_verified: true,
+       provider: 'google-oauth2',
+     });
+   };
+   ```
 
-List recipes with optional filtering, sorting, and pagination.
+5. Add each user's Google email to the existing allowlist with
+   `pnpm user:add <email>`. Set the following GitHub repository variables
+   before production deployment:
 
-**Parameters:**
-- `search` (string, optional): Search term to filter recipes by name (case-insensitive)
-- `tags` (array of strings, optional): Filter recipes that have ALL of these tags
-- `sourceKind` (string, optional): Filter by recipe source type (`url` or `manual`)
-- `sort` (string, optional): Sort order for results. Options:
-  - `created-desc` (default): Newest first
-  - `created-asc`: Oldest first
-  - `name-desc`: Z to A
-  - `name-asc`: A to Z
-  - `viewed-desc`: Most recently viewed first
-  - `viewed-asc`: Least recently viewed first
-- `page` (number, optional): Page number for pagination (1-indexed, default: 1)
-- `limit` (number, optional): Number of recipes per page (default: 20, max: 100)
+   | Variable | Value |
+   | --- | --- |
+   | `MCP_AUTH_ISSUER` | The exact HTTPS Auth0 issuer, including trailing `/`, e.g. `https://tenant.auth0.com/` |
+   | `MCP_RESOURCE_URL` | `https://brose-recipes.com/api/mcp`, exactly matching the Auth0 API identifier |
 
-**Returns:**
-```json
-{
-  "recipes": [...],
-  "total": 42,
-  "page": 1,
-  "limit": 20,
-  "totalPages": 3
-}
-```
+   Both must be set or MCP returns HTTP 503; there is no unauthenticated
+   fallback. The website's existing Google login is unchanged. For local
+   development, a resource URL such as `http://localhost:3000/api/mcp` is
+   permitted, but it must have a matching Auth0 API and Action resource value.
+   Keep issuer settings and credentials out of untrusted configuration.
 
-### `get_recipe`
+## Connect clients
 
-Retrieve the full details of a single recipe by its ID.
+Any compatible MCP client can use the endpoint and standard OAuth discovery.
+Client registration is managed by Auth0; it is not restricted to Claude in the
+resource server. Configure and validate redirect URIs for each registered
+client according to the provider and client documentation.
 
-**Parameters:**
-- `id` (string, required): The ID of the recipe to retrieve (can be obtained from `list_recipes`)
+For the owner's Claude Desktop personal custom connector, add the endpoint URL
+as a custom connector and follow the sign-in flow. Claude's hosted connector
+uses the callback documented in
+[Claude connector authentication](https://claude.com/docs/connectors/building/authentication);
+it is different from the loopback callback for managed native connections.
+Claude selects CIMD only when the issuer advertises the required metadata and
+otherwise may attempt dynamic registration. Verify the actual tenant and client
+flow before enabling production. Another MCP client may require separate
+registration or a different supported transport version.
 
-**Returns:**
-The complete recipe object with all details including ingredients, directions, notes, etc.
+## Local development and validation
 
-### `create_recipe`
-
-Create a new recipe. **Requires authentication.**
-
-**Parameters:**
-- `name` (string, required): Name of the recipe
-- `prepTime` (string, optional): Preparation time (e.g., "15 mins", "1 hour")
-- `cookTime` (string, optional): Cooking time (e.g., "30 mins", "45 mins")
-- `totalTime` (string, optional): Total time (e.g., "1 hour 15 mins")
-- `servings` (string, optional): Number of servings (e.g., "4 servings", "8-10 cookies")
-- `ingredients` (array, required): List of ingredient groups. Each group has:
-  - `name` (string, optional): Section name (e.g., "For the sauce", "For the dough")
-  - `ingredients` (array of strings, required): List of ingredients in this group
-- `directions` (array of strings, required): Step-by-step cooking directions
-- `previewUrl` (string, optional): URL to a preview image
-- `source` (string, optional): Source URL if recipe came from a website
-- `sourceKind` (string, optional): Source type - `url` or `manual` (default: `manual`)
-- `tags` (array of strings, optional): Tags for categorization (e.g., `["dinner", "vegetarian", "quick"]`)
-- `notes` (array of strings, optional): Additional notes about the recipe
-
-**Returns:**
-```json
-{
-  "success": true,
-  "message": "Recipe created successfully",
-  "recipe": {
-    "id": "...",
-    "name": "...",
-    "tags": [...],
-    "sourceKind": "manual",
-    "browserUrl": "https://brose-recipes.com/recipes/..."
-  }
-}
-```
-
-**Example:**
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "create_recipe",
-    "arguments": {
-      "name": "Chocolate Chip Cookies",
-      "prepTime": "15 mins",
-      "cookTime": "12 mins",
-      "servings": "24 cookies",
-      "ingredients": [
-        {
-          "name": "Dry Ingredients",
-          "ingredients": [
-            "2 1/4 cups all-purpose flour",
-            "1 tsp baking soda",
-            "1 tsp salt"
-          ]
-        },
-        {
-          "name": "Wet Ingredients",
-          "ingredients": [
-            "1 cup butter, softened",
-            "3/4 cup granulated sugar",
-            "3/4 cup packed brown sugar",
-            "2 large eggs",
-            "2 tsp vanilla extract"
-          ]
-        },
-        {
-          "ingredients": [
-            "2 cups chocolate chips"
-          ]
-        }
-      ],
-      "directions": [
-        "Preheat oven to 375°F",
-        "Combine flour, baking soda and salt in bowl",
-        "Beat butter and sugars until creamy",
-        "Add eggs and vanilla, beat well",
-        "Gradually beat in flour mixture",
-        "Stir in chocolate chips",
-        "Drop by tablespoon onto baking sheets",
-        "Bake 9-11 minutes until golden brown"
-      ],
-      "tags": ["dessert", "cookies", "chocolate"],
-      "notes": ["These freeze well for up to 3 months"]
-    }
-  }
-}
-```
-
-## Setup
-
-### 1. Start the Application
-
-Make sure your Next.js application is running:
+Use Node and pnpm versions from `.nvmrc` and `package.json`, then install with
+`pnpm install --frozen-lockfile`. To run the automated checks without Auth0 or
+a database, run:
 
 ```bash
-pnpm dev
-# or in production
-pnpm start
+pnpm exec jest --runInBand
+pnpm lint
+pnpm exec next typegen && pnpm exec tsc --noEmit
+pnpm build
 ```
 
-The MCP endpoint will be available at `/api/mcp`.
+The MCP tests use a test JWKS and mocked services; they do not prove a real
+Auth0 login, refresh, client registration, or database write works.
 
-### 2. Configure MCP Client
+For interactive testing, use a **separate, empty development database**, never
+production data. Set its connection string in `.env.local` (do not commit it),
+and set `COSMOS_DB_NAME` to the isolated database name. The application defaults
+to `recipe-maker` if this variable is omitted, so check the value before
+starting the server or writing data. Set `MCP_AUTH_ISSUER` and
+`MCP_RESOURCE_URL` in `.env.local`, start with `pnpm dev`, and use the exact
+resource URL as a separate Auth0 API identifier. A local `http://localhost`
+resource is accepted by the application, but the authorization provider and
+client must also support that identifier and be able to reach the endpoint;
+a hosted Claude connector cannot reach your machine's localhost.
 
-#### For Claude Desktop (via HTTP)
+The allowlist CLI loads `.env`, not `.env.local`. Set the connection string
+and database name in the CLI environment explicitly, for example by loading
+them securely from your development secret store, then run `pnpm user:list`
+and `pnpm user:add <test-google-email>`. Confirm both the account and database
+name before running the command: it changes the selected database. Do not copy
+production allowlists or connection strings into test fixtures.
 
-Claude Desktop primarily supports stdio-based MCP servers, but you can use an HTTP-to-stdio bridge. For now, you can interact with the MCP endpoint using any HTTP client.
+## Isolated hosted development deployment
 
-#### For Other MCP-Compatible Tools
+Use a separate Container App and image tag, not the production app or the
+production deployment workflow. Point `COSMOS_DB_CONNECTION_STRING` at a
+development Cosmos account and explicitly set `COSMOS_DB_NAME` to its isolated
+test database. Store the connection string and any application secrets as
+Container App secrets, not in source, image layers, logs, or shell history.
+Use a separate Auth0 API whose identifier is exactly the staging app's HTTPS
+`/api/mcp` URL; set `MCP_RESOURCE_URL` to that same URL and `MCP_AUTH_ISSUER`
+to the tenant's issuer, including its trailing slash. The Post Login Action
+must apply the same verified-Google checks to the staging resource, and the
+test client needs an explicit grant for that API.
 
-Configure your MCP client to make POST requests to:
-- Development: `http://localhost:3000/api/mcp`
-- Production: `https://your-domain.com/api/mcp`
+For this project, the isolated test database is `recipe-maker-mcp-test` in the
+`recipe-maker-cosmos-dev` account in resource group `recipe-maker-rg`. Its
+`AllowedUser` and `Recipe` collections are for disposable test data. This is
+separate from the existing `recipe-maker` database. Verify the selected account
+and `COSMOS_DB_NAME` before using the allowlist CLI or performing writes.
+The staging Container App is `recipe-maker-mcp-staging` in that resource group,
+with endpoint
+`https://recipe-maker-mcp-staging.proudglacier-af1367a2.centralus.azurecontainerapps.io/api/mcp`.
+Leave `DATA_BACKEND` unset so staging continues to use the isolated Cosmos
+database, including when integrating the SQL migration work in PR #21.
 
-### 3. Authentication
-
-Some MCP tools require authentication (like `create_recipe`). The authentication is handled automatically through NextAuth.js session management.
-
-**Tools requiring authentication:**
-- `create_recipe` - Creating new recipes requires a logged-in user
-
-**Tools not requiring authentication:**
-- `list_recipes` - Browse public recipes
-- `get_recipe` - View recipe details
-
-To authenticate:
-1. Log in to the web application at `http://localhost:3000` using Google OAuth
-2. Your session cookie will automatically be sent with MCP requests from the same browser
-3. If using an external MCP client, you'll need to include the session cookie in requests
-
-**Note:** For programmatic access from external clients, you may want to add API key authentication by modifying `/app/api/mcp/route.ts`.
-
-## Protocol Details
-
-The endpoint implements the Model Context Protocol over HTTP using JSON-RPC 2.0.
-
-### Example Requests
-
-**Initialize:**
-```json
-POST /api/mcp
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "initialize",
-  "params": {
-    "protocolVersion": "2024-11-05",
-    "capabilities": {},
-    "clientInfo": {
-      "name": "example-client",
-      "version": "1.0.0"
-    }
-  }
-}
-```
-
-**List Tools:**
-```json
-POST /api/mcp
-{
-  "jsonrpc": "2.0",
-  "id": 2,
-  "method": "tools/list"
-}
-```
-
-**Call Tool:**
-```json
-POST /api/mcp
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "list_recipes",
-    "arguments": {
-      "search": "chicken",
-      "tags": ["dinner"],
-      "sort": "created-desc",
-      "limit": 10
-    }
-  }
-}
-```
-
-## Testing
-
-You can test the MCP endpoint using curl:
+After deployment, check the staging metadata and unauthenticated challenge
+using the URLs below with `STAGING_ORIGIN` set to the staging HTTPS origin:
 
 ```bash
-# List available tools
-curl -X POST http://localhost:3000/api/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "tools/list"
-  }'
-
-# List recipes
-curl -X POST http://localhost:3000/api/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 2,
-    "method": "tools/call",
-    "params": {
-      "name": "list_recipes",
-      "arguments": {
-        "limit": 5
-      }
-    }
-  }'
-
-# Get a specific recipe
-curl -X POST http://localhost:3000/api/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 3,
-    "method": "tools/call",
-    "params": {
-      "name": "get_recipe",
-      "arguments": {
-        "id": "YOUR_RECIPE_ID_HERE"
-      }
-    }
-  }'
-
-# Create a recipe (requires authentication)
-# Note: You need to be logged in via the web UI first, or include session cookie
-curl -X POST http://localhost:3000/api/mcp \
-  -H "Content-Type: application/json" \
-  -b "your-session-cookie" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 4,
-    "method": "tools/call",
-    "params": {
-      "name": "create_recipe",
-      "arguments": {
-        "name": "Simple Pasta",
-        "prepTime": "5 mins",
-        "cookTime": "10 mins",
-        "servings": "2",
-        "ingredients": [
-          {
-            "ingredients": [
-              "200g pasta",
-              "2 tbsp olive oil",
-              "2 cloves garlic",
-              "Salt and pepper to taste"
-            ]
-          }
-        ],
-        "directions": [
-          "Boil pasta according to package directions",
-          "Heat olive oil in a pan",
-          "Add minced garlic and cook until fragrant",
-          "Toss cooked pasta with garlic oil",
-          "Season with salt and pepper"
-        ],
-        "tags": ["pasta", "quick", "easy"]
-      }
-    }
-  }'
+curl -i "$STAGING_ORIGIN/.well-known/oauth-protected-resource/api/mcp"
+curl -i "$STAGING_ORIGIN/api/mcp"
 ```
 
-## Future Enhancements
+Confirm the metadata advertises the staging resource and issuer, and the MCP
+endpoint returns 401 with a metadata challenge. With an authorized client,
+check sign-in, listing, create and update against test data only; verify denial
+for an unallowlisted account and after removing an account from the allowlist.
+Also validate PKCE, redirect rejection, and refresh against the real provider.
+These live checks are separate from the automated tests. Keep the staging app
+and test database isolated, and stop or remove test resources when no longer
+needed according to the owner's retention preference.
 
-Potential tools to add:
+The staging tenant has rejected an unregistered Claude callback, a missing PKCE
+challenge, and a `plain` challenge. An S256 request reached the login page; this
+alone does not validate the token exchange or refresh flow. Claude subsequently
+connected and made authorized calls. During refresh testing, Auth0 recorded a
+successful refresh exchange after offline access was enabled. The owner
+reported that a later staging request after six minutes refreshed and worked
+without another sign-in, and an immediate subsequent request also worked.
+An earlier attempt involved retries for an unknown reason. Confirm public-client
+refresh token rotation or sender-constraining in the Auth0 client configuration.
 
-- `update_recipe`: Update an existing recipe (requires auth)
-- `delete_recipe`: Delete a recipe (requires auth)
-- `get_tags`: Get all available tags
-- `search_recipes`: Advanced search with query syntax
-- `get_recent_recipes`: Get recently viewed or created recipes
-- `create_menu`: Create a meal plan/menu (requires auth)
-- `list_menus`: List all menus
-- `scrape_recipe_from_url`: Import a recipe from a URL (requires auth)
+## Verify and troubleshoot
 
-## Architecture
+An unauthenticated request should receive HTTP 401 and a
+`WWW-Authenticate` header pointing to the protected-resource metadata:
 
-The MCP integration is implemented as a Next.js API route at `/app/api/mcp/route.ts`. This approach has several advantages:
+```bash
+curl -i https://brose-recipes.com/api/mcp
+curl -i https://brose-recipes.com/.well-known/oauth-protected-resource/api/mcp
+```
 
-1. **No separate service**: Runs as part of your existing Next.js application
-2. **Same database connection**: Uses the existing MongoDB connection and services
-3. **Easy deployment**: Deploys with your app, no additional configuration needed
-4. **Authentication**: Can leverage existing Next.js authentication
-5. **Logging**: Uses your existing logging infrastructure
+Use an MCP client for authenticated calls; do not put access tokens in URLs,
+logs, shell history, or source control. A 503 indicates missing or invalid
+resource-server configuration; 401 indicates missing/invalid identity or token;
+403 can indicate insufficient scope or a rejected Origin/Host. Check Auth0's
+issuer, API audience, token profile, scope, verified identity claim and the
+database allowlist. Check rate limits and client user-agent filtering if a
+hosted connector is blocked. Do not weaken redirect checks or expose writes
+while troubleshooting.
 
-## Troubleshooting
-
-### Connection Errors
-
-1. Ensure your Next.js app is running
-2. Verify the MCP endpoint is accessible: `curl http://localhost:3000/api/mcp`
-3. Check your MongoDB connection is working
-
-### Tool Execution Errors
-
-1. Check the Next.js server logs
-2. Verify your database has data (run `pnpm db:seed` if needed)
-3. Ensure the request format matches the JSON-RPC 2.0 specification
-
-### CORS Issues
-
-If you need to call the MCP endpoint from a browser or different origin, CORS is already configured in the OPTIONS handler. Modify the headers if you need more specific control.
+Before merging a production rollout, smoke-test discovery, Google sign-in,
+denial for non-allowlisted users, and create/update with an allowlisted user.
+To roll back safely, unset an MCP variable to disable the endpoint; do not
+restore the old unauthenticated handler or file-backed OAuth store.
