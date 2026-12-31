@@ -7,8 +7,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { clientIp } from '@/lib/security/client';
 import { sessionEmail } from '@/lib/security/session';
 
-// OAuth callbacks and future token exchanges carry credentials in the query string
-const SENSITIVE_PARAMS = /([?&](?:code|state|token|access_token|refresh_token|id_token|code_verifier|client_secret)=)[^&]*/gi;
+// Query strings can carry OAuth credentials and privately shared URLs
+const SENSITIVE_PARAMS = /([?&](?:code|state|token|access_token|refresh_token|id_token|code_verifier|client_secret|url|callbackUrl)=)[^&]*/gi;
 
 export function redactUrl(url: string): string {
   return url.replace(SENSITIVE_PARAMS, '$1[redacted]').slice(0, 500);
