@@ -12,6 +12,8 @@ legacy Streamable HTTP protocol versions.
 and directions, with optional timing, servings, URLs, tags and notes.
 `update_recipe` takes an ID and optional replacement fields or indexed array
 updates. Clients receive the complete argument schemas through `tools/list`.
+Create and update responses link to the recipe on the configured MCP resource
+origin, so a staging deployment returns staging links rather than production links.
 
 The server is an OAuth resource server, not an authorization server. It
 advertises its issuer through

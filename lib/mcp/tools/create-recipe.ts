@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { createRecipe, markRecipeAsViewed } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
 import type { CreateRecipeInput, IngredientGroup } from '@/types/recipe';
+import { recipeBrowserUrlBuilder } from '../recipe-url';
 
 // Zod schema for ingredient groups
 const ingredientGroupSchema = z.object({
@@ -37,6 +38,7 @@ export const createRecipeTool: MCPTool<typeof createRecipeSchema> = {
   description: 'Create a new recipe. Requires authentication. Returns the created recipe with its assigned ID.',
   inputSchema: createRecipeSchema,
   handler: async (args) => {
+    const urlForRecipe = recipeBrowserUrlBuilder();
     // Args are automatically typed as z.infer<typeof createRecipeSchema>
     const input: CreateRecipeInput = {
       name: args.name,
@@ -72,7 +74,7 @@ export const createRecipeTool: MCPTool<typeof createRecipeSchema> = {
               name: recipe.name,
               tags: recipe.tags,
               sourceKind: recipe.sourceKind,
-              browserUrl: `https://brose-recipes.com/recipes/${recipe.id}`,
+              browserUrl: urlForRecipe(recipe.id),
             },
           }, null, 2),
         },
