@@ -37,6 +37,19 @@ const existingRecipe: Recipe = {
   updatedAt: new Date('2024-01-02'),
 };
 
+it.each(['javascript:alert(1)', 'data:text/html,hi', 'file:///etc/passwd', 'ftp://example.com/image'])(
+  'rejects unsafe URL scheme %s in update arguments',
+  (url) => {
+    for (const field of ['source', 'previewUrl']) {
+      expect(updateRecipeTool.inputSchema.safeParse({ id: '1', [field]: url }).success).toBe(false);
+    }
+  }
+);
+
+it.each(['http://example.com/a', 'https://example.com/a'])('accepts web URL %s', (url) => {
+  expect(updateRecipeTool.inputSchema.safeParse({ id: '1', source: url, previewUrl: url }).success).toBe(true);
+});
+
 beforeEach(() => {
   process.env.MCP_AUTH_ISSUER = 'https://issuer.example.com/';
   process.env.MCP_RESOURCE_URL = 'https://staging.example.com/api/mcp';

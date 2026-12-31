@@ -3,6 +3,8 @@
 const WINDOW_MS = 60_000;
 const MAX_KEYS = 10_000;
 
+export const USER_REQUESTS_PER_MINUTE = 120;
+
 const windows = new Map<string, { count: number; resetAt: number }>();
 
 /** Returns 0 if the request is allowed, otherwise the seconds until it may be retried. */

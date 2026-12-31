@@ -37,6 +37,15 @@ const validArgs = {
   notes: [],
 };
 
+it.each(['javascript:alert(1)', 'data:text/html,hi', 'file:///etc/passwd', 'ftp://example.com/image'])(
+  'rejects unsafe URL scheme %s in create arguments',
+  (url) => {
+    for (const field of ['source', 'previewUrl']) {
+      expect(createRecipeTool.inputSchema.safeParse({ ...validArgs, [field]: url }).success).toBe(false);
+    }
+  }
+);
+
 beforeEach(() => {
   process.env.MCP_AUTH_ISSUER = 'https://issuer.example.com/';
   process.env.MCP_RESOURCE_URL = 'https://staging.example.com/api/mcp';

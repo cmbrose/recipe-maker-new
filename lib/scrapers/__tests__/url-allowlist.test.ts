@@ -1,7 +1,16 @@
 import { getScraperForUrl, isUrlSupported } from '..';
+import { scrapeAllRecipes } from '../allrecipes';
 import { fetchHtml } from '../utils';
 
+jest.mock('../allrecipes', () => ({ scrapeAllRecipes: jest.fn() }));
+
 describe('scraper URL allowlist', () => {
+  it('refuses an unsafe scraped preview before it can be persisted', async () => {
+    jest.mocked(scrapeAllRecipes).mockResolvedValueOnce({
+      name: 'Soup', ingredients: [], directions: [], previewUrl: 'javascript:alert(1)',
+    });
+    await expect(getScraperForUrl('https://allrecipes.com/recipe/1')?.parser('')).rejects.toThrow('HTTP or HTTPS');
+  });
   it('accepts supported domains and their subdomains', () => {
     expect(getScraperForUrl('https://allrecipes.com/recipe/1')).not.toBeNull();
     expect(getScraperForUrl('https://www.allrecipes.com/recipe/1')).not.toBeNull();

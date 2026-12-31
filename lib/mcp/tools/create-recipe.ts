@@ -9,6 +9,7 @@ import { createRecipe, markRecipeAsViewed } from '@/lib/services/recipe-service'
 import type { MCPTool } from '../types';
 import type { CreateRecipeInput, IngredientGroup } from '@/types/recipe';
 import { recipeBrowserUrlBuilder } from '../recipe-url';
+import { HttpUrlSchema } from '@/lib/utils/validation';
 
 // Zod schema for ingredient groups
 const ingredientGroupSchema = z.object({
@@ -25,8 +26,8 @@ const createRecipeSchema = z.object({
   servings: z.string().optional().describe('Number of servings (e.g., "4 servings", "8-10 cookies")'),
   ingredients: z.array(ingredientGroupSchema).min(1).describe('List of ingredient groups. Each group can have an optional name and a list of ingredients'),
   directions: z.array(z.string()).min(1).describe('Step-by-step cooking directions'),
-  previewUrl: z.url().optional().describe('Optional URL to a preview image'),
-  source: z.url().optional().describe('Optional source URL if recipe came from a website'),
+  previewUrl: HttpUrlSchema.optional().describe('Optional URL to a preview image'),
+  source: HttpUrlSchema.optional().describe('Optional source URL if recipe came from a website'),
   sourceKind: z.enum(['url', 'manual']).default('manual').describe('Source type: "url" if from a website, "manual" if created manually'),
   tags: z.array(z.string()).optional().default([]).describe('Optional list of tags for categorization (e.g., ["dinner", "vegetarian", "quick"])'),
   notes: z.array(z.string()).optional().default([]).describe('Optional notes about the recipe'),

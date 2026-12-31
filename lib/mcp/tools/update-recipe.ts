@@ -11,6 +11,7 @@ import { getRecipe, updateRecipe } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
 import type { IngredientGroup, UpdateRecipeInput } from '@/types/recipe';
 import { recipeBrowserUrlBuilder } from '../recipe-url';
+import { HttpUrlSchema } from '@/lib/utils/validation';
 
 // Zod schema for ingredient groups
 const ingredientGroupSchema = z.object({
@@ -39,8 +40,8 @@ const updateRecipeSchema = z.object({
   totalTime: z.string().optional().describe('Total time (e.g., "1 hour 15 mins")'),
   servings: z.string().optional().describe('Number of servings (e.g., "4 servings", "8-10 cookies")'),
   sourceKind: z.enum(['url', 'manual']).optional().describe('Source type: "url" if from a website, "manual" if created manually'),
-  previewUrl: z.url().optional().describe('Optional URL to a preview image'),
-  source: z.url().optional().describe('Optional source URL if recipe came from a website'),
+  previewUrl: HttpUrlSchema.optional().describe('Optional URL to a preview image'),
+  source: HttpUrlSchema.optional().describe('Optional source URL if recipe came from a website'),
 
   // Array fields - full replacement
   ingredients: z.array(ingredientGroupSchema).optional().describe('Replace all ingredient groups with this new list'),
