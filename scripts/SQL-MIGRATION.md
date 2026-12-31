@@ -10,6 +10,33 @@ auto-pause delay and a 0.5-vCore minimum. Open connections can prevent
 auto-pause. Azure Monitor alerts subscription Owners when the free allowance
 falls below 10,000 vCore-seconds; this is not a spending cap.
 
+## Connectivity decision
+
+The current Container Apps environment uses the default Azure network, not a
+customer-managed virtual network. The SQL server currently permits only the
+migration client's IP address and the owner-approved "Allow Azure services"
+rule. This rule permits network access from Azure services outside this
+subscription; SQL authentication still applies. The app and scheduled backup
+job have not yet been connectivity-tested against SQL. As of the staging review, Azure reported
+321 possible app outbound IP addresses; these can change, and permitting each
+individually would exceed SQL's 256 server-level firewall-rule limit.
+
+The owner chose this option instead of moving the app and backup job to a new
+VNet-integrated environment with a SQL private endpoint. Microsoft states an
+existing environment's network type cannot be changed; a private endpoint
+and related networking also incur charges. No private networking was provisioned.
+
+The Container App now has a system-assigned identity. Its Entra database
+principal has CONNECT and SELECT, INSERT, UPDATE and DELETE on the empty
+`app` schema only; it has no database roles, no access to the snapshot tables,
+and no permission to create tables or administer the database. Entra-only
+authentication remains enabled. Application tables must be provisioned by a
+separately authorized migration identity, not by the app.
+
+References: [Container Apps networking](https://learn.microsoft.com/en-us/azure/container-apps/networking),
+[SQL firewall rules](https://learn.microsoft.com/en-us/azure/azure-sql/database/firewall-configure?view=azuresql),
+and [Private Link pricing](https://azure.microsoft.com/en-us/pricing/details/private-link/).
+
 ## Snapshot import
 
 `import-sql-snapshot.js` reads a completed Cosmos backup from the private Blob
@@ -37,6 +64,16 @@ these assumptions no longer hold. The original verified SQL snapshot contained
 all four menus; `exclude-sql-legacy-menus.js --apply` was used once to remove
 only the two approved duplicates from that staging snapshot after comparing all
 SQL documents with the backup. It does not modify Cosmos or the backups.
+
+Use the read-only verifier to compare the current staging tables, document
+contents, IDs and metadata with the original completed backup:
+
+```bash
+BACKUP_PREFIX='<original-completed-backup-prefix>' node scripts/verify-sql-snapshot.js
+```
+
+This checks the static staging snapshot, not subsequent Cosmos changes or SQL
+application behavior.
 
 ## Before cutover
 
