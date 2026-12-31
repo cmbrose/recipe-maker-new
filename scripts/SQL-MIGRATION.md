@@ -111,14 +111,23 @@ uses `SQL_IDENTITY_MODE=managed`. Do not point rehearsal writes at an active
 database. The existing seed script refuses to run in SQL mode rather than
 silently clear Cosmos data.
 
-In SQL mode, `/api/live` does not access the database, allowing the serverless
-database to auto-pause. `/api/health` still queries the SQL application table,
-reports only status, and is used by the deployment workflow. The public health
-endpoint can wake the database and consume billable compute; review monitoring
-and abuse controls before cutover. In Mongo mode both paths still ping MongoDB.
-The deployment workflow currently replaces the application environment with
-Mongo settings, so a separately reviewed cutover must configure the SQL
-settings and verify SQL authentication and readiness explicitly.
+In SQL mode, anonymous `/api/live` and `/api/health` do not access the
+database, allowing the serverless database to auto-pause. `/api/ready` checks
+the SQL application table only after verifying a dedicated bearer token; it
+fails closed if the token is missing or invalid. All three endpoints report
+only status. The deployment workflow calls `/api/ready`, so SQL deployment
+verification fails unless the database check succeeds. In Mongo mode all
+three paths still ping MongoDB.
+
+Before any SQL deployment, provision the same strong, randomly generated
+base64url token (at least 32 bytes of entropy, 43-128 characters) as the
+application secret-backed environment variable `SQL_HEALTH_PROBE_TOKEN` and
+the GitHub Actions secret of the same name. Never use the application auth
+secret, expose the token in logs, or send it to untrusted hosts. Protect and
+rotate both copies together. The deployment workflow currently replaces the
+application environment with Mongo settings; a separately reviewed cutover
+must preserve the SQL settings and probe secret, then verify SQL authentication
+and readiness explicitly.
 
 ## Before cutover
 
