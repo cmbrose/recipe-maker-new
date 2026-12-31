@@ -158,6 +158,11 @@ For this project, the isolated test database is `recipe-maker-mcp-test` in the
 `AllowedUser` and `Recipe` collections are for disposable test data. This is
 separate from the existing `recipe-maker` database. Verify the selected account
 and `COSMOS_DB_NAME` before using the allowlist CLI or performing writes.
+The staging Container App is `recipe-maker-mcp-staging` in that resource group,
+with endpoint
+`https://recipe-maker-mcp-staging.proudglacier-af1367a2.centralus.azurecontainerapps.io/api/mcp`.
+Leave `DATA_BACKEND` unset so staging continues to use the isolated Cosmos
+database, including when integrating the SQL migration work in PR #21.
 
 After deployment, check the staging metadata and unauthenticated challenge
 using the URLs below with `STAGING_ORIGIN` set to the staging HTTPS origin:
