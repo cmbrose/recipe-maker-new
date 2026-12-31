@@ -23,7 +23,7 @@ A modern recipe organization and meal planning application built with TypeScript
 - **UI Components**: shadcn/ui - planned
 
 ### Backend
-- **Runtime**: Node.js 24+
+- **Runtime**: Node.js 26+
 - **API**: Next.js API Routes
 - **ORM**: Prisma 6
 - **Validation**: Zod 4
@@ -59,7 +59,7 @@ recipe-maker/
 
 ### Prerequisites
 
-- Node.js 24+ and pnpm
+- Node.js 26+ and pnpm
 - MongoDB (local) OR Azure Cosmos DB account
 
 ### Installation
@@ -166,7 +166,7 @@ The application uses Google OAuth for authentication. Write operations (create, 
 - Create (manual) ✅ Auth Required
 - Update ✅ Auth Required
 - Delete ✅ Auth Required
-- Create from URL ⚠️ Public (special case)
+- Create from URL ✅ Auth Required
 - View/List/Search ❌ Public
 
 **Menus:**
@@ -175,6 +175,18 @@ The application uses Google OAuth for authentication. Write operations (create, 
 - View/List ❌ Public
 
 For detailed setup instructions, see [GOOGLE_OAUTH_SETUP.md](GOOGLE_OAUTH_SETUP.md).
+
+### Import from an iPhone share sheet
+
+Create a shortcut in the Shortcuts app:
+
+1. Create a shortcut, open its details, enable **Show in Share Sheet**, and set it to accept **URLs** and **Safari web pages**.
+2. Add **Get URLs from Input** using the shortcut input.
+3. Add **URL Encode** (Encode mode) using the URLs from the previous action. Encoding the entire recipe URL preserves its own query parameters.
+4. Add a **Text** action containing `https://brose-recipes.com/recipes/new/from-url?url=` followed immediately by the URL Encoded magic variable.
+5. Add **Open URLs**, using the Text action's output, and save the shortcut.
+
+Share a supported recipe page to the shortcut. The import page displays the URL; sign in with an allowlisted Google account if prompted, review the URL, then tap **Import Recipe**. Opening the link or signing in does not import anything by itself. The shortcut opens a page instead of making an unauthenticated API request.
 
 ## Supported Recipe Sites (Planned)
 
@@ -188,6 +200,13 @@ The app will be able to automatically scrape recipes from:
 - Sally's Baking Addiction
 - King Arthur Baking
 - Minimalist Baker
+
+## Security and logging
+
+- Anonymous clients are rate limited per IP (`proxy.ts`); signed-in users are not.
+- Crawlers are refused, `robots.txt` disallows everything and responses are marked `noindex`.
+- Each request is logged as a JSON line. In Log Analytics:
+  `ContainerAppConsoleLogs_CL | extend r = parse_json(Log_s) | where r.type == "request"`
 
 ## API Endpoints (Planned)
 

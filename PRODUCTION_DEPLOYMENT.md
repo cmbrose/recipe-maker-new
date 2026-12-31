@@ -275,6 +275,7 @@ All environment variables are set automatically by the deployment workflow:
 | Variable | Source | Description |
 |----------|--------|-------------|
 | `COSMOS_DB_CONNECTION_STRING` | Auto-fetched from Azure | MongoDB connection string |
+| `COSMOS_DB_NAME` | Optional environment variable | Database name; defaults to `recipe-maker` |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | Auto-fetched from Azure | App Insights connection |
 | `AUTH_SECRET` | GitHub Secret | NextAuth session encryption |
 | `GOOGLE_CLIENT_ID` | GitHub Secret | Google OAuth Client ID |
