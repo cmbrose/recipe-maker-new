@@ -29,7 +29,7 @@ A modern recipe organization and meal planning application built with TypeScript
 - **Validation**: Zod 4
 
 ### Database
-- **Target**: Azure Cosmos DB for NoSQL (production cutover is separately approved)
+- **Production**: Azure Cosmos DB for NoSQL with Entra authentication
 - **Development**: Separate Azure Cosmos DB NoSQL account with Entra access
 
 ### Hosting
@@ -117,9 +117,9 @@ it and add it again after the updated app is deployed.
 
 ## Database Setup
 
-The application targets Azure Cosmos DB for NoSQL with Entra authentication.
-See [`scripts/BACKUP.md`](scripts/BACKUP.md) for migration status, independent
-backups, restore verification and cutover prerequisites.
+The application uses Azure Cosmos DB for NoSQL with Entra authentication.
+See [`scripts/BACKUP.md`](scripts/BACKUP.md) for independent backups, restore
+verification and recovery limitations.
 
 ## Authentication Setup
 
