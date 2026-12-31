@@ -5,7 +5,12 @@ The production backup container is `cosmos-production-backups` in the
 access are disabled. The account uses locally redundant storage, blob versioning,
 and 90-day blob and container soft delete. An authenticated public network
 endpoint is enabled; this is not a private endpoint. Soft delete and versioning
-do not protect against deletion of the storage account itself.
+do not protect against deletion of the storage account itself. The
+`protect-cosmos-backup-account` CanNotDelete resource lock guards against
+accidental account deletion, including deletion through its resource group.
+It can be removed by authorized administrators and does not prevent blob
+data-plane deletion or modification; it is not immutable or an independent
+vault.
 
 The initial `initial-20261231/` backup contains canonical Extended JSON exports
 of `Recipe`, `Menu`, and `AllowedUser`, a checksum/count manifest, and index
@@ -50,7 +55,8 @@ another verified snapshot mechanism.
 The `recipe-maker-backup` Container Apps job runs daily at 09:00 UTC. Azure
 Monitor alerts subscription Owners on job failures and on the absence of a
 verified backup log for 26 hours. The job was manually run and verified after
-creation. Check alert delivery and perform periodic restore drills; creating an
+creation and again after the account deletion lock was added. Check alert
+delivery and perform periodic restore drills; creating an
 alert does not prove that the recipients received it.
 
 Backups are not automatically deleted by this image. Retain dated backups for
