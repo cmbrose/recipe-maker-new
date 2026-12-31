@@ -29,7 +29,7 @@ existing environment's network type cannot be changed; a private endpoint
 and related networking also incur charges. No private networking was provisioned.
 
 The Container App now has a system-assigned identity. Its Entra database
-principal has CONNECT and SELECT, INSERT, UPDATE and DELETE on the empty
+principal has CONNECT and SELECT, INSERT, UPDATE and DELETE on the
 `app` schema only; it has no database roles, no access to the snapshot tables,
 and no permission to create tables or administer the database. Entra-only
 authentication remains enabled. Application tables must be provisioned by a
@@ -76,6 +76,28 @@ BACKUP_PREFIX='<original-completed-backup-prefix>' node scripts/verify-sql-snaps
 
 This checks the static staging snapshot, not subsequent Cosmos changes or SQL
 application behavior.
+
+## Application table staging
+
+The `app.Recipe`, `app.Menu` and `app.AllowedUser` tables have been populated
+from the original snapshot, with 410, two and five records respectively.
+They retain the full original canonical EJSON document, including nested
+values and BSON representations, alongside the 24-character ObjectId.
+Each menu reference was checked against the staged recipe IDs. The app does
+not yet use these tables, and this copy is static; changes to Cosmos since the
+backup are not included. The app identity can read and write these tables.
+
+The guarded one-time preparation script checks the backup manifest and full
+snapshot contents, validates IDs, expected document fields and references,
+creates tables, copies records and compares every SQL document within one
+transaction. It refuses to modify a nonempty `app` schema:
+
+```bash
+BACKUP_PREFIX='<original-completed-backup-prefix>' node scripts/prepare-sql-application.js --apply
+```
+
+Do not run it against an active application database. A final refresh needs a
+separately reviewed procedure and an approved write freeze, not this script.
 
 ## Before cutover
 
