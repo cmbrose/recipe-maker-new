@@ -130,6 +130,55 @@ application environment with Mongo settings; a separately reviewed cutover
 must preserve the SQL settings and probe secret, then verify SQL authentication
 and readiness explicitly.
 
+## Cutover preparation and verification
+
+The deployment workflow can select the backend using the repository variable
+`PRODUCTION_DATA_BACKEND`. An unset value or `mongo` deploys MongoDB; `sql`
+deploys the SQL configuration and copies the GitHub Actions
+`SQL_HEALTH_PROBE_TOKEN` secret into the app's `sql-health-probe` secret.
+Other values and a missing or invalid SQL token fail before deployment. Merely
+merging this change with the variable unset does **not** perform the cutover.
+Do not set or change this variable casually: every later deployment uses it.
+
+The following is a cutover checklist, not evidence that the cutover has
+occurred:
+
+1. Review the workflow and confirm the deployment identity can update app
+   secrets. Generate a dedicated token with at least 32 bytes of entropy and
+   store it in the GitHub Actions secret `SQL_HEALTH_PROBE_TOKEN`, without
+   displaying it. Confirm the current deployment has finished and no other
+   deployment or external writer will run during the freeze.
+2. With owner approval, stop the app and confirm that all replicas have
+   stopped and in-flight writes have drained. This includes signed-in recipe
+   views, edits, menu changes, shortcut imports and any external clients.
+   Stopping only the web app does not stop independent database writers.
+3. While writes remain stopped, run the Cosmos backup job and confirm its
+   verified-success log and manifest. Run the read-only comparison below
+   against that new prefix. It verifies checksums, approved legacy exclusions,
+   document validity, references and all SQL application rows inside a SQL
+   snapshot transaction. It fails on any differences and never changes data.
+   If anything differs, **do not cut over**: restart the Mongo-backed app and
+   review a safe refresh procedure; the staging importer cannot replace tables.
+
+   ```bash
+   BACKUP_PREFIX='<new-verified-backup-prefix>' node scripts/compare-cutover-backup.js
+   ```
+
+4. Only after a matching comparison, set `PRODUCTION_DATA_BACKEND` to `sql`
+   and trigger the approved main-branch deployment. The deployment starts the
+   app; check authenticated SQL readiness, real recipe and menu reads,
+   signed-in and allowlist behavior where possible, and logs. Run and verify
+   the independent SQL backup after SQL becomes primary; also verify the
+   Cosmos backup remains operational. Treat inaccessible signed-in testing or
+   untested alert delivery as explicit gaps, not successful checks.
+5. If verification fails before any SQL writes, return the variable to
+   `mongo` and redeploy or restore the previously verified Mongo revision.
+   **After any SQL writes, this is not a lossless rollback**: first stop
+   writes and preserve a verified SQL backup, then reconcile every SQL change,
+   including deletes, into Cosmos using a separately reviewed and tested
+   procedure. There is currently no automated SQL-to-Cosmos reconciliation;
+   do not silently discard SQL writes. Retain Cosmos and both backup sets.
+
 ## Before cutover
 
 - Review and exercise the SQL adapter end-to-end, including production
