@@ -153,6 +153,12 @@ to the tenant's issuer, including its trailing slash. The Post Login Action
 must apply the same verified-Google checks to the staging resource, and the
 test client needs an explicit grant for that API.
 
+For this project, the isolated test database is `recipe-maker-mcp-test` in the
+`recipe-maker-cosmos-dev` account in resource group `recipe-maker-rg`. Its
+`AllowedUser` and `Recipe` collections are for disposable test data. This is
+separate from the existing `recipe-maker` database. Verify the selected account
+and `COSMOS_DB_NAME` before using the allowlist CLI or performing writes.
+
 After deployment, check the staging metadata and unauthenticated challenge
 using the URLs below with `STAGING_ORIGIN` set to the staging HTTPS origin:
 
