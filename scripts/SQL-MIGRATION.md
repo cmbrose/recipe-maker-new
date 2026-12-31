@@ -83,8 +83,8 @@ The `app.Recipe`, `app.Menu` and `app.AllowedUser` tables have been populated
 from the original snapshot, with 410, two and five records respectively.
 They retain the full original canonical EJSON document, including nested
 values and BSON representations, alongside the 24-character ObjectId.
-Each menu reference was checked against the staged recipe IDs. The app does
-not yet use these tables, and this copy is static; changes to Cosmos since the
+Each menu reference was checked against the staged recipe IDs. The app uses
+MongoDB by default, and this copy is static; changes to Cosmos since the
 backup are not included. The app identity can read and write these tables.
 
 The guarded one-time preparation script checks the backup manifest and full
@@ -99,11 +99,32 @@ BACKUP_PREFIX='<original-completed-backup-prefix>' node scripts/prepare-sql-appl
 Do not run it against an active application database. A final refresh needs a
 separately reviewed procedure and an approved write freeze, not this script.
 
+## SQL adapter rehearsal
+
+The application has a feature-gated SQL adapter for recipes, menus and the
+allowlist. It uses managed identity by default, limits idle pool connections,
+preserves unmodified EJSON fields, and locks records during read-modify-write.
+It is not enabled in the deployment. For isolated rehearsal with an authorized
+developer identity, set `DATA_BACKEND=sql`, `SQL_SERVER`,
+`SQL_DATABASE`, and `SQL_IDENTITY_MODE=developer`; the normal app identity
+uses `SQL_IDENTITY_MODE=managed`. Do not point rehearsal writes at an active
+database. The existing seed script refuses to run in SQL mode rather than
+silently clear Cosmos data.
+
+In SQL mode, `/api/live` does not access the database, allowing the serverless
+database to auto-pause. `/api/health` still queries the SQL application table,
+reports only status, and is used by the deployment workflow. The public health
+endpoint can wake the database and consume billable compute; review monitoring
+and abuse controls before cutover. In Mongo mode both paths still ping MongoDB.
+The deployment workflow currently replaces the application environment with
+Mongo settings, so a separately reviewed cutover must configure the SQL
+settings and verify SQL authentication and readiness explicitly.
+
 ## Before cutover
 
-- Implement and test a SQL application schema and data-access layer, including
-  authentication, recipe filtering and ordering, menus, allowlist management,
-  health checks and maintenance scripts.
+- Review and exercise the SQL adapter end-to-end, including production
+  managed-identity login, recipe search and ordering parity, maintenance
+  scripts, access controls, health checks, and concurrency.
 - Establish and restore-test independent SQL backups with at least 90 days'
   recoverability. Azure SQL free-tier point-in-time recovery is not a substitute.
 - Reconcile against a fresh, verified Cosmos export. The current SQL snapshot is
