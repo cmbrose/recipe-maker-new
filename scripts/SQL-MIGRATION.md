@@ -18,8 +18,9 @@ migration client's IP address and the owner-approved "Allow Azure services"
 rule. This rule permits network access from Azure services outside this
 subscription; SQL authentication still applies. A read-only probe in the app
 replica obtained a managed-identity token for SQL and opened a TCP connection
-to SQL port 1433. An actual SQL login from the app and connectivity from a
-future SQL backup job remain unverified. As of the staging review, Azure reported
+to SQL port 1433. An actual SQL login from the app remains unverified. The
+separate SQL backup job has successfully connected and read the staging
+tables. As of the staging review, Azure reported
 321 possible app outbound IP addresses; these can change, and permitting each
 individually would exceed SQL's 256 server-level firewall-rule limit.
 
@@ -134,8 +135,9 @@ and readiness explicitly.
 - Review and exercise the SQL adapter end-to-end, including production
   managed-identity login, recipe search and ordering parity, maintenance
   scripts, access controls, health checks, and concurrency.
-- Establish and restore-test independent SQL backups with at least 90 days'
-  recoverability. Azure SQL free-tier point-in-time recovery is not a substitute.
+- Verify continued independent SQL backups and alert delivery, and retain at
+  least 90 days of recoverability. The staged-data backup has been restored
+  and compared; Azure SQL free-tier point-in-time recovery is not a substitute.
 - Reconcile against a fresh, verified Cosmos export. The current SQL snapshot is
   static and does not receive later writes.
 - Obtain separate owner approval for a write freeze, deployment and cutover.

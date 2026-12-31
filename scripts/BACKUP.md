@@ -80,5 +80,75 @@ estimating storage costs.
    failure without logging documents or credentials. Test restoration
    periodically and after backup-tool changes.
 
-Azure SQL does not accept a native MongoDB restore; a future SQL migration needs
-its own conversion, content comparison, backups, and restore procedure.
+## SQL backup and restore
+
+The SQL logical backup is separate from, and does not replace, the running
+Cosmos backup. The private `sql-production-backups` container shares the
+storage account protections described above. Backups are retained indefinitely
+unless explicitly cleaned up; they are not immutable.
+
+The `recipe-maker-sql-backup` Container Apps job runs daily at 09:15 UTC using
+the dedicated `recipe-maker-sql-backup` managed identity. The identity has SQL
+CONNECT and SELECT on `app`, scoped blob read and write (not delete), and
+`AcrPull`. Azure Monitor alerts subscription Owners on job failures and on the
+absence of a verified-success log for 26 hours. The missed-run query has
+observed a successful run, but notification delivery has not been tested.
+Check delivery and periodically repeat an approved restore drill.
+
+The first manually verified SQL backup, `2026-12-31T14-56-22-774Z`, contains
+410 recipes, two menus and five allowlisted users. It was restored into a new,
+empty free-tier database; every restored document was compared with staging and
+application reads were exercised. The approved temporary database was then
+deleted. This verifies recovery of the static SQL staging data, not a future
+cutover or the cleanliness of the historical data.
+
+`Dockerfile.backup-sql` runs `scripts/backup-sql.js`. Its dedicated managed
+identity needs SQL CONNECT and SELECT on the `app` schema, plus scoped read
+and write (not delete) access to a private backup container. The application
+identity must not be able to write or delete backups. Set the non-secret
+`SQL_SERVER`, `SQL_DATABASE`, `BACKUP_STORAGE_ACCOUNT`,
+`BACKUP_STORAGE_CONTAINER`, and, for a user-assigned identity,
+`AZURE_CLIENT_ID`. Use a separate identity from the app and Cosmos backup.
+
+The job reads the three application tables in a single SQL SNAPSHOT-isolation
+transaction, preserves the exact EJSON document and ID for each row, and
+verifies each uploaded blob by reading it back. It records counts, checksums
+and the snapshot start/end window in a manifest written last. Incomplete
+prefixes or jobs without a verified success log are not successful backups.
+This export covers the application tables, not snapshot staging tables, SQL
+security configuration, arbitrary future schema objects, or the two legacy
+duplicate menus excluded from SQL staging (which remain in Cosmos backups).
+Review and update the format and restore procedure when the schema changes.
+The export can preserve dangling references; it does not assert that
+application data is clean or free from effects of the earlier compromise.
+
+To perform an approved restore drill, use a **new, empty** SQL database named
+`recipe-maker-restore-<unique-lowercase-alphanumeric-suffix>` and an Entra
+identity with database CONTROL plus read access to the private backup
+container. Native restore into the free tier is unsupported, so create a new
+empty free-tier database where eligible, then import:
+
+```bash
+BACKUP_STORAGE_ACCOUNT='<account>' BACKUP_STORAGE_CONTAINER='<container>' \
+BACKUP_PREFIX='<completed-sql-backup-prefix>' \
+SQL_RESTORE_SERVER='<server>.database.windows.net' \
+SQL_RESTORE_DATABASE='recipe-maker-restore-<unique-suffix>' \
+node scripts/restore-sql-backup.js --apply
+```
+
+The script refuses other database names and checks the actual target is empty
+and inspectable. It verifies checksums, BSON IDs, every restored document, and
+reports missing menu references without dropping or overwriting data. Compare
+the report with the source and test application behavior before treating the
+drill as successful. The database and blobs are not deleted automatically.
+Keep the backup files and any recovery evidence until their owner authorizes
+retirement.
+
+At the measured snapshot size of approximately 0.95 MB, 90 daily copies
+would occupy approximately 85 MB before growth, versions, soft-deleted blobs
+and request overhead. Container job, monitoring, storage, and SQL wake-up
+charges are separate. At the observed 60-minute SQL auto-pause setting and
+0.5-vCore minimum, 30 daily wakeups could consume roughly 54,000 vCore-seconds
+per month before other traffic; actual billing and pause timing must be
+measured. Microsoft documentation currently describes a 15-minute free-tier
+delay, so verify the live behavior rather than assuming either figure.
