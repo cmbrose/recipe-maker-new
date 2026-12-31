@@ -9,6 +9,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { MongoClient, ObjectId } from 'mongodb';
+import { requireMongoConnectionString } from '../lib/db/connection-string';
 
 // Color codes for output
 const colors = {
@@ -197,12 +198,7 @@ async function main() {
   console.log('');
 
   // Check for connection string
-  const connectionString = process.env.COSMOS_DB_CONNECTION_STRING;
-  if (!connectionString) {
-    log('Error: COSMOS_DB_CONNECTION_STRING environment variable not set', 'red');
-    log('Please set it in your .env file or environment', 'yellow');
-    process.exit(1);
-  }
+  const connectionString = requireMongoConnectionString(process.env.COSMOS_DB_CONNECTION_STRING);
 
   // Read recipes
   const recipesFile = path.join(options.dataDir, 'recipes.json');
