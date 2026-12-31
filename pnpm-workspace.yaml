@@ -8,3 +8,15 @@ allowBuilds:
   protobufjs: true
   sharp: true
   unrs-resolver: true
+
+# Keep vulnerable transitive dependencies on patched releases until upstream ranges catch up.
+overrides:
+  "@opentelemetry/instrumentation-http": "^0.222.0"
+  css-select: "^7.0.0"
+  css-what: "^8.1.0"
+  domutils: "^4.1.0"
+  parse5: "^8.1.1"
+
+# cheerio-select 2.1 targets the css-select 5/domutils 3 APIs.
+patchedDependencies:
+  cheerio-select@2.1.0: patches/cheerio-select@2.1.0.patch
