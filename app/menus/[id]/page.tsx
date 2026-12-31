@@ -40,9 +40,9 @@ export default function MenuDetailPage({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-4xl font-bold tracking-tight">{menu.name}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">{menu.name}</h1>
           <p className="text-muted-foreground mt-2">
             {menu.recipeIds.length} recipe{menu.recipeIds.length !== 1 ? 's' : ''}
           </p>
@@ -75,7 +75,7 @@ export default function MenuDetailPage({
                   className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
                 >
                   <span className="text-sm text-muted-foreground w-6">{idx + 1}.</span>
-                  <span className="text-sm font-medium">Recipe {recipeId}</span>
+                  <span className="min-w-0 break-all text-sm font-medium">Recipe {recipeId}</span>
                 </Link>
               ))}
             </div>

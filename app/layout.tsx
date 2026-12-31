@@ -20,7 +20,7 @@ export default function RootLayout({
         <Providers>
           <div className="min-h-screen flex flex-col">
             <MainNav />
-            <main className="flex-1 container mx-auto py-6">{children}</main>
+            <main className="container mx-auto min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-8">{children}</main>
           </div>
           <Toaster position="top-right" />
         </Providers>

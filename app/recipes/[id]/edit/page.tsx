@@ -72,7 +72,7 @@ export default function EditRecipePage({ params }: PageProps) {
 
     if (isLoading) {
         return (
-            <div className="container mx-auto py-8 px-4 max-w-4xl">
+            <div className="container mx-auto py-4 max-w-4xl">
                 <Skeleton className="h-10 w-64 mb-6" />
                 <div className="space-y-4">
                     <Skeleton className="h-10 w-full" />
@@ -85,7 +85,7 @@ export default function EditRecipePage({ params }: PageProps) {
 
     if (!recipe) {
         return (
-            <div className="container mx-auto py-8 px-4 max-w-4xl">
+            <div className="container mx-auto py-4 max-w-4xl">
                 <h1 className="text-3xl font-bold">Recipe Not Found</h1>
                 <p className="text-muted-foreground mt-2">
                     The recipe you're looking for doesn't exist.
@@ -96,7 +96,7 @@ export default function EditRecipePage({ params }: PageProps) {
 
     return (
         <RequireAuth>
-            <div className="container mx-auto py-8 px-4 max-w-4xl">
+            <div className="container mx-auto py-4 max-w-4xl">
                 <div className="mb-6">
                     <h1 className="text-3xl font-bold">Edit Recipe</h1>
                     <p className="text-muted-foreground mt-2">

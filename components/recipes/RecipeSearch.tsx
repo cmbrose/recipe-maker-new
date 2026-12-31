@@ -74,21 +74,22 @@ export function RecipeSearch({ filters, onFiltersChange }: RecipeSearchProps) {
   return (
     <div className="flex gap-3 items-center flex-wrap">
       {/* Search Input */}
-      <div className="relative flex-1 min-w-[250px]">
+      <div className="relative w-full min-w-0 sm:flex-1 sm:min-w-[220px]">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <input
           type="search"
+          aria-label="Search recipes"
           placeholder="Search recipes..."
           value={filters.search || ''}
           onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-          className="w-full pl-10 pr-4 py-2 border border-input rounded-md bg-background text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          className="h-12 w-full rounded-lg border border-input bg-card pl-10 pr-4 text-base ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
         />
       </div>
 
       {/* Tag Input with Badges Inside */}
-      <div className="relative min-w-[180px] max-w-[280px] flex-1">
+      <div className="relative w-full min-w-0 sm:max-w-[280px] sm:min-w-[180px] sm:flex-1">
         <Tag className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
-        <div className="flex flex-wrap gap-1 items-center p-2 pl-8 border border-input rounded-md bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 min-h-[40px]">
+        <div className="flex min-h-12 flex-wrap items-center gap-1 rounded-lg border border-input bg-card p-2 pl-8 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
           {/* Tag Badges */}
           {filters.tags?.map((tag) => (
             <Badge key={tag} variant="secondary" className="text-xs cursor-pointer hover:bg-secondary/80">
@@ -107,22 +108,24 @@ export function RecipeSearch({ filters, onFiltersChange }: RecipeSearchProps) {
           <input
             ref={tagInputRef}
             type="text"
+            aria-label="Add tags to filter"
             placeholder={filters.tags?.length ? "Add another tag..." : "Add tags to filter..."}
             value={newTag}
             onChange={(e) => setNewTag(e.target.value)}
             onKeyDown={handleTagInputKeyDown}
-            className="flex-1 min-w-[100px] bg-transparent border-none outline-none text-sm placeholder:text-muted-foreground"
+            className="min-w-[100px] flex-1 border-none bg-transparent text-base outline-none placeholder:text-muted-foreground"
           />
         </div>
       </div>
 
       {/* Sort Dropdown */}
-      <div className="relative min-w-[180px]">
+      <div className="relative min-w-0 flex-1 sm:min-w-[180px] sm:flex-none">
         <ArrowUpDown className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
         <select
+          aria-label="Sort recipes"
           value={filters.sort || 'viewed-desc'}
           onChange={handleSortChange}
-          className="w-full h-10 pl-10 pr-4 py-2 border border-input bg-background rounded-md text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 appearance-none"
+          className="h-12 w-full appearance-none rounded-lg border border-input bg-card py-2 pl-10 pr-4 text-base ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
         >
           <option value="viewed-desc">Recently viewed</option>
           <option value="name-asc">Name A-Z</option>
