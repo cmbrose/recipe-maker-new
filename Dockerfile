@@ -1,5 +1,5 @@
 # Dockerfile for Next.js + MongoDB + Cosmos DB + App Insights
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 WORKDIR /app
 
 # Install dependencies
@@ -13,7 +13,7 @@ COPY . .
 RUN pnpm build
 
 # Production image
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
