@@ -4,6 +4,9 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     // Only run on Node.js runtime (server-side)
+    const { startRequestLogging } = await import('@/lib/logging/request-logger');
+    startRequestLogging();
+
     const connectionString = process.env.APPLICATIONINSIGHTS_CONNECTION_STRING;
     
     if (connectionString) {

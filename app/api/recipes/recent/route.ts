@@ -6,6 +6,7 @@ import {
   getRecentlyCreatedRecipes,
 } from '@/lib/services/recipe-service';
 import { successResponse, withErrorHandling } from '@/lib/utils/api-response';
+import { intParam } from '@/lib/utils/validation';
 
 /**
  * GET /api/recipes/recent?type=viewed&limit=10
@@ -14,7 +15,7 @@ import { successResponse, withErrorHandling } from '@/lib/utils/api-response';
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
   const type = searchParams.get('type') || 'created';
-  const limit = parseInt(searchParams.get('limit') || '10', 10);
+  const limit = intParam(searchParams.get('limit'), 10, 100);
 
   let recipes;
 
