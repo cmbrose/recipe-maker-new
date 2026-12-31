@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
-import { NextResponse } from "next/server";
 import { errorResponse } from "./api-response";
+import { isEmailAllowed } from "@/lib/services/user-service";
 
 /**
  * Requires authentication for the current request.
@@ -9,11 +9,12 @@ import { errorResponse } from "./api-response";
 export async function requireAuth() {
   const session = await auth();
 
-  if (!session?.user) {
-    return NextResponse.json(
-      errorResponse("Authentication required", "You must be logged in to perform this action"),
-      { status: 401 }
-    );
+  if (!session?.user?.email) {
+    return errorResponse("Authentication required", "You must be logged in to perform this action", 401);
+  }
+
+  if (!await isEmailAllowed(session.user.email)) {
+    return errorResponse("Forbidden", "Your account is not permitted to perform this action", 403);
   }
 
   return null;
@@ -23,5 +24,7 @@ export async function requireAuth() {
  * Gets the current session or null if not authenticated
  */
 export async function getSession() {
-  return await auth();
+  const session = await auth();
+  if (!session?.user?.email || !await isEmailAllowed(session.user.email)) return null;
+  return session;
 }

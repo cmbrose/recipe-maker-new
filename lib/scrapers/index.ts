@@ -11,6 +11,7 @@ import { scrapeSallysBakingAddiction } from './sallys-baking-addiction';
 import { scrapeKingArthur } from './king-arthur';
 import { scrapeMinimalistBaker } from './minimalist-baker';
 import { scrapeYummyToddlerFood } from './yummy-toddler-food';
+import { HttpUrlSchema } from '@/lib/utils/validation';
 
 /**
  * Registry of all supported recipe scrapers
@@ -72,11 +73,20 @@ export function getScraperForUrl(url: string): ScraperConfig | null {
     if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') return null;
     const { hostname } = parsedUrl;
 
-    return (
-      SCRAPERS.find(
-        ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`)
-      ) || null
+    const scraper = SCRAPERS.find(
+      ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`)
     );
+    if (!scraper) return null;
+    return {
+      ...scraper,
+      async parser(html) {
+        const result = await scraper.parser(html);
+        if (result.previewUrl && !HttpUrlSchema.safeParse(result.previewUrl).success) {
+          throw new Error('Scraped preview URL must use HTTP or HTTPS');
+        }
+        return result;
+      },
+    };
   } catch {
     return null;
   }

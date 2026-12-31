@@ -2,6 +2,7 @@
 
 import { NextResponse } from 'next/server';
 import { z, core } from 'zod';
+import { InvalidJsonBodyError, RequestBodyTooLargeError } from '@/lib/security/body-limit';
 
 /**
  * Standard API error response
@@ -94,6 +95,12 @@ export function withErrorHandling<T extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return errorResponse('Payload Too Large', error.message, 413);
+      }
+      if (error instanceof InvalidJsonBodyError) {
+        return errorResponse('Invalid JSON', error.message, 400);
+      }
       if (error instanceof z.ZodError) {
         return validationErrorResponse(error);
       }

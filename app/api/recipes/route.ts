@@ -10,6 +10,7 @@ import {
   withErrorHandling,
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
+import { readJsonBody } from '@/lib/security/body-limit';
 
 /**
  * GET /api/recipes
@@ -67,7 +68,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const authError = await requireAuth();
   if (authError) return authError;
 
-  const body = await request.json();
+  const body = await readJsonBody(request);
 
   // Validate input
   const validation = CreateRecipeSchema.safeParse(body);

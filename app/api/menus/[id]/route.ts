@@ -16,6 +16,7 @@ import {
   withErrorHandling,
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
+import { readJsonBody } from '@/lib/security/body-limit';
 
 interface RouteParams {
   params: Promise<{
@@ -51,13 +52,14 @@ export const PUT = withErrorHandling(
     if (authError) return authError;
 
     const { id } = await params;
-    const body = await request.json();
+    const body = await readJsonBody(request);
 
     // Validate input
-    const validation = UpdateMenuSchema.safeParse({
-      id,
-      ...body,
-    });
+    const validation = UpdateMenuSchema.safeParse(
+      typeof body === 'object' && body !== null && !Array.isArray(body)
+        ? { ...body, id }
+        : body
+    );
 
     if (!validation.success) {
       return validationErrorResponse(validation.error);

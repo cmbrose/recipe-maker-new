@@ -76,6 +76,7 @@ export function createMcpVerifier(config: McpAuthConfig, allowedEmail = isEmailA
         expiresAt: payload.exp,
         scopes: typeof payload.scope === 'string' ? payload.scope.split(' ').filter(Boolean) : [],
         resource: config.resource,
+        extra: { email: identity.data.email.toLowerCase() },
       };
     },
   };

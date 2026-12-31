@@ -1,6 +1,8 @@
 import { createMcpHandler, hostHeaderValidationResponse, McpServer } from '@modelcontextprotocol/server';
 import { createMcpAuthGate, getMcpAuthConfig } from '@/lib/mcp/auth';
 import { MCP_TOOLS } from '@/lib/mcp/tools';
+import { assertBodySize, bodyTooLargeResponse, RequestBodyTooLargeError } from '@/lib/security/body-limit';
+import { rateLimit } from '@/lib/security/rate-limit';
 
 const handler = createMcpHandler(() => {
   const server = new McpServer({ name: 'recipe-maker-server', version: '1.0.0' });
@@ -34,6 +36,24 @@ async function handle(request: Request): Promise<Response> {
       console.warn('MCP authentication rejected: missing or malformed bearer authorization');
     }
     return auth;
+  }
+  const email = auth.extra?.email;
+  if (typeof email !== 'string' || !email) {
+    console.error('MCP authentication did not provide a verified identity');
+    return Response.json({ error: 'Authentication unavailable' }, { status: 503 });
+  }
+  const retryAfter = rateLimit(`mcp-user:${email}`, 120);
+  if (retryAfter) {
+    return Response.json(
+      { error: 'Too Many Requests', message: 'Rate limit exceeded' },
+      { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+    );
+  }
+  try {
+    await assertBodySize(request.clone());
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) return bodyTooLargeResponse();
+    throw error;
   }
   return handler.fetch(request, { authInfo: auth });
 }
