@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@testing-library/jest-dom": "^6.10.0",
+    "@testing-library/jest-dom": "^8.0.0",
     "@types/cheerio": "^1.0.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^24",
