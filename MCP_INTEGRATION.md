@@ -106,6 +106,70 @@ otherwise may attempt dynamic registration. Verify the actual tenant and client
 flow before enabling production. Another MCP client may require separate
 registration or a different supported transport version.
 
+## Local development and validation
+
+Use Node and pnpm versions from `.nvmrc` and `package.json`, then install with
+`pnpm install --frozen-lockfile`. To run the automated checks without Auth0 or
+a database, run:
+
+```bash
+pnpm exec jest --runInBand
+pnpm lint
+pnpm exec next typegen && pnpm exec tsc --noEmit
+pnpm build
+```
+
+The MCP tests use a test JWKS and mocked services; they do not prove a real
+Auth0 login, refresh, client registration, or database write works.
+
+For interactive testing, use a **separate, empty development database**, never
+production data. Set its connection string in `.env.local` (do not commit it),
+and set `COSMOS_DB_NAME` to the isolated database name. The application defaults
+to `recipe-maker` if this variable is omitted, so check the value before
+starting the server or writing data. Set `MCP_AUTH_ISSUER` and
+`MCP_RESOURCE_URL` in `.env.local`, start with `pnpm dev`, and use the exact
+resource URL as a separate Auth0 API identifier. A local `http://localhost`
+resource is accepted by the application, but the authorization provider and
+client must also support that identifier and be able to reach the endpoint;
+a hosted Claude connector cannot reach your machine's localhost.
+
+The allowlist CLI loads `.env`, not `.env.local`. Set the connection string
+and database name in the CLI environment explicitly, for example by loading
+them securely from your development secret store, then run `pnpm user:list`
+and `pnpm user:add <test-google-email>`. Confirm both the account and database
+name before running the command: it changes the selected database. Do not copy
+production allowlists or connection strings into test fixtures.
+
+## Isolated hosted development deployment
+
+Use a separate Container App and image tag, not the production app or the
+production deployment workflow. Point `COSMOS_DB_CONNECTION_STRING` at a
+development Cosmos account and explicitly set `COSMOS_DB_NAME` to its isolated
+test database. Store the connection string and any application secrets as
+Container App secrets, not in source, image layers, logs, or shell history.
+Use a separate Auth0 API whose identifier is exactly the staging app's HTTPS
+`/api/mcp` URL; set `MCP_RESOURCE_URL` to that same URL and `MCP_AUTH_ISSUER`
+to the tenant's issuer, including its trailing slash. The Post Login Action
+must apply the same verified-Google checks to the staging resource, and the
+test client needs an explicit grant for that API.
+
+After deployment, check the staging metadata and unauthenticated challenge
+using the URLs below with `STAGING_ORIGIN` set to the staging HTTPS origin:
+
+```bash
+curl -i "$STAGING_ORIGIN/.well-known/oauth-protected-resource/api/mcp"
+curl -i "$STAGING_ORIGIN/api/mcp"
+```
+
+Confirm the metadata advertises the staging resource and issuer, and the MCP
+endpoint returns 401 with a metadata challenge. With an authorized client,
+check sign-in, listing, create and update against test data only; verify denial
+for an unallowlisted account and after removing an account from the allowlist.
+Also validate PKCE, redirect rejection, and refresh against the real provider.
+These live checks are separate from the automated tests. Keep the staging app
+and test database isolated, and stop or remove test resources when no longer
+needed according to the owner's retention preference.
+
 ## Verify and troubleshoot
 
 An unauthenticated request should receive HTTP 401 and a

@@ -19,7 +19,7 @@ export async function getMongoClient(): Promise<MongoClient> {
 export async function getDb(): Promise<Db> {
   if (!db) {
     const c = await getMongoClient();
-    db = c.db(); // uses db from connection string
+    db = c.db(process.env.COSMOS_DB_NAME || undefined);
   }
   return db;
 }

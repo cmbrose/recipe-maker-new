@@ -2,11 +2,12 @@ const mockDb = jest.fn();
 const mockConnect = jest.fn();
 
 jest.mock('mongodb', () => ({
-  MongoClient: jest.fn().mockImplementation(() => ({ connect: mockConnect })),
+  MongoClient: jest.fn().mockImplementation(() => ({ connect: mockConnect, db: mockDb })),
   ObjectId: jest.fn(),
 }));
 
 import { getDatabase } from '../client';
+import { getDb } from '../mongo';
 
 beforeEach(() => {
   process.env.COSMOS_DB_CONNECTION_STRING = 'mongodb://localhost:27017';
@@ -28,5 +29,11 @@ it('defaults to the production database name', async () => {
 it('uses an explicitly configured isolated database', async () => {
   process.env.COSMOS_DB_NAME = 'recipe-maker-mcp-test';
   await getDatabase();
+  expect(mockDb).toHaveBeenCalledWith('recipe-maker-mcp-test');
+});
+
+it('uses the isolated database for the health-check client too', async () => {
+  process.env.COSMOS_DB_NAME = 'recipe-maker-mcp-test';
+  await getDb();
   expect(mockDb).toHaveBeenCalledWith('recipe-maker-mcp-test');
 });
