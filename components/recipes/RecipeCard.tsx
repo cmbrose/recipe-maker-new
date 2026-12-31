@@ -15,7 +15,7 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
         <Card className="h-full hover:shadow-lg transition-shadow">
             <Link href={`/recipes/${recipe.id}`}>
                 <CardHeader>
-                    <CardTitle className="line-clamp-2">{recipe.name}</CardTitle>
+                    <CardTitle className="line-clamp-2 break-words">{recipe.name}</CardTitle>
                     <CardDescription className="flex gap-2 flex-wrap">
                         {recipe.prepTime && <span>Prep: {recipe.prepTime}</span>}
                         {recipe.cookTime && <span>Cook: {recipe.cookTime}</span>}

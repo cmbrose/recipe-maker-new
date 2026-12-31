@@ -11,11 +11,25 @@ import { scrapeSallysBakingAddiction } from './sallys-baking-addiction';
 import { scrapeKingArthur } from './king-arthur';
 import { scrapeMinimalistBaker } from './minimalist-baker';
 import { scrapeYummyToddlerFood } from './yummy-toddler-food';
+import { HttpUrlSchema } from '@/lib/utils/validation';
+
+function validateScraperResult(scraper: ScraperConfig): ScraperConfig {
+  return {
+    ...scraper,
+    async parser(html) {
+      const result = await scraper.parser(html);
+      if (result.previewUrl && !HttpUrlSchema.safeParse(result.previewUrl).success) {
+        throw new Error('Scraped preview URL must use HTTP or HTTPS');
+      }
+      return result;
+    },
+  };
+}
 
 /**
  * Registry of all supported recipe scrapers
  */
-export const SCRAPERS: ScraperConfig[] = [
+export const SCRAPERS: ScraperConfig[] = ([
   {
     domain: 'allrecipes.com',
     name: 'AllRecipes',
@@ -61,7 +75,7 @@ export const SCRAPERS: ScraperConfig[] = [
     name: 'Yummy Toddler Food',
     parser: scrapeYummyToddlerFood,
   },
-];
+] satisfies ScraperConfig[]).map(validateScraperResult);
 
 /**
  * Get scraper for a given URL
@@ -72,11 +86,9 @@ export function getScraperForUrl(url: string): ScraperConfig | null {
     if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') return null;
     const { hostname } = parsedUrl;
 
-    return (
-      SCRAPERS.find(
-        ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`)
-      ) || null
-    );
+    return SCRAPERS.find(
+      ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`)
+    ) || null;
   } catch {
     return null;
   }

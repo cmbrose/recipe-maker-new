@@ -14,6 +14,7 @@ import {
   withErrorHandling,
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
+import { readJsonBody } from '@/lib/utils/api-request';
 
 interface RouteParams {
   params: Promise<{
@@ -40,7 +41,7 @@ export const POST = withErrorHandling(
     if (authError) return authError;
 
     const { id } = await params;
-    const body = await request.json();
+    const body = await readJsonBody(request);
 
     // Validate input
     const validation = AddRecipeSchema.safeParse(body);
@@ -71,7 +72,7 @@ export const PUT = withErrorHandling(
     if (authError) return authError;
 
     const { id } = await params;
-    const body = await request.json();
+    const body = await readJsonBody(request);
 
     // Validate input
     const validation = ReorderRecipesSchema.safeParse(body);

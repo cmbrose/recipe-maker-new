@@ -25,12 +25,12 @@ A modern recipe organization and meal planning application built with TypeScript
 ### Backend
 - **Runtime**: Node.js 26+
 - **API**: Next.js API Routes
-- **ORM**: Prisma 6
+- **Data access**: Azure Cosmos DB NoSQL SDK and Microsoft Entra ID
 - **Validation**: Zod 4
 
 ### Database
-- **Primary**: Azure Cosmos DB (MongoDB API)
-- **Development**: Local MongoDB or Cosmos DB Emulator
+- **Target**: Azure Cosmos DB for NoSQL (production cutover is separately approved)
+- **Development**: Separate Azure Cosmos DB NoSQL account with Entra access
 
 ### Hosting
 - **Deployment**: Azure Static Web Apps (planned)
@@ -51,7 +51,6 @@ recipe-maker/
 │   ├── scrapers/         # Recipe site parsers
 │   └── utils/            # Helper functions
 ├── types/                 # TypeScript type definitions
-├── prisma/               # Prisma schema and migrations
 └── public/               # Static assets
 ```
 
@@ -60,7 +59,7 @@ recipe-maker/
 ### Prerequisites
 
 - Node.js 26+ and pnpm
-- MongoDB (local) OR Azure Cosmos DB account
+- A separate Azure Cosmos DB NoSQL development account, Azure CLI and an Entra identity with database-scoped data access
 
 ### Installation
 
@@ -76,28 +75,14 @@ recipe-maker/
 
 3. Configure your database connection in `.env`:
    ```env
-   # For local development with MongoDB
-   COSMOS_DB_CONNECTION_STRING="mongodb://localhost:27017/recipe-maker-dev"
-
-   # For Azure Cosmos DB (production)
-   COSMOS_DB_CONNECTION_STRING="your-cosmos-db-connection-string"
+   COSMOS_NOSQL_ENDPOINT="https://your-dev-account.documents.azure.com:443/"
+   COSMOS_NOSQL_DATABASE="recipe-maker-dev"
+   COSMOS_IDENTITY_MODE="developer"
    ```
 
-   The connection string must use `mongodb://`, not `mongodb+srv://`. The
-   installed MongoDB driver is affected by an SRV-record validation advisory;
-   the application rejects SRV connection strings as a mitigation.
-
-   > **Note:** Prisma CLI requires `.env` (not `.env.local`). See [ENV_SETUP.md](ENV_SETUP.md) for details.
-
-4. Generate Prisma client:
-   ```bash
-   pnpm db:generate
-   ```
-
-5. (Optional) Push schema to database:
-   ```bash
-   pnpm db:push
-   ```
+   Run `az login` with an identity granted data-plane access to the development
+   database. Provision the `Recipe`, `Menu`, and `AllowedUser` containers with
+   `/id` partition keys. Never use production as a development database.
 
 ### Development
 
@@ -128,43 +113,13 @@ it and add it again after the updated app is deployed.
 - `pnpm build` - Build for production
 - `pnpm start` - Start production server
 - `pnpm lint` - Run ESLint
-- `pnpm db:generate` - Generate Prisma client
-- `pnpm db:push` - Push schema to database
-- `pnpm db:studio` - Open Prisma Studio (database GUI)
+- `pnpm user:list`, `pnpm user:add`, `pnpm user:remove` - Manage the selected database's allowlist
 
 ## Database Setup
 
-### Option 1: Local Development (MongoDB)
-
-Install MongoDB locally or use Docker:
-
-```bash
-docker run -d -p 27017:27017 --name mongodb mongo:latest
-```
-
-Update `.env.local`:
-```env
-COSMOS_DB_CONNECTION_STRING="mongodb://localhost:27017/recipe-maker-dev"
-```
-
-### Option 2: Azure Cosmos DB
-
-1. Create a Cosmos DB account with MongoDB API in Azure Portal
-2. Get the connection string from the portal
-3. Update `.env.local` with the connection string:
-   ```env
-   COSMOS_DB_CONNECTION_STRING="mongodb://your-account.mongo.cosmos.azure.com:10255/?ssl=true..."
-   ```
-
-The production backup and restore procedure is documented in
-[`scripts/BACKUP.md`](scripts/BACKUP.md). Azure SQL migration staging and its
-remaining cutover requirements are documented in
-[`scripts/SQL-MIGRATION.md`](scripts/SQL-MIGRATION.md).
-
-### Option 3: Cosmos DB Emulator (Windows)
-
-1. Install [Azure Cosmos DB Emulator](https://learn.microsoft.com/en-us/azure/cosmos-db/local-emulator)
-2. Use the emulator connection string in `.env.local`
+The application targets Azure Cosmos DB for NoSQL with Entra authentication.
+See [`scripts/BACKUP.md`](scripts/BACKUP.md) for migration status, independent
+backups, restore verification and cutover prerequisites.
 
 ## Authentication Setup
 
@@ -223,7 +178,15 @@ The app will be able to automatically scrape recipes from:
 
 ## Security and logging
 
-- Anonymous clients are rate limited per IP (`proxy.ts`); signed-in users are not.
+- Anonymous clients are limited to 120 requests/minute per IP, including at most 40
+  recipe, menu, or MCP requests. Signed-in web users and verified MCP users are
+  each limited to 120 requests/minute per account; MCP clients without a web
+  session are also subject to the anonymous IP limits. Limits are in-memory
+  and per process; they assume a single replica and reset on restart.
+- API request bodies are limited to 1 MiB, including streamed requests.
+- Web sign-in requires a verified Google email; the allowlist is rechecked on
+  every write. Sessions expire seven days after sign-in, so the phone shortcut
+  may require signing in again weekly. Existing sessions must sign in again.
 - Crawlers are refused, `robots.txt` disallows everything and responses are marked `noindex`.
 - Each request is logged as a JSON line. In Log Analytics:
   `ContainerAppConsoleLogs_CL | extend r = parse_json(Log_s) | where r.type == "request"`
@@ -255,7 +218,7 @@ See [../REWRITE_PLAN.md](../REWRITE_PLAN.md) for the complete migration plan.
 
 ### Phase 1: Foundation ✅ (Current)
 - [x] Next.js project setup
-- [x] Prisma + Cosmos DB configuration
+- [x] Cosmos DB configuration
 - [x] TypeScript type definitions
 - [x] Project structure
 

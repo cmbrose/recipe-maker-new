@@ -1,3 +1,13 @@
+# Migration notice
+
+The Mongo, Prisma and SQL commands below are historical and do not describe
+the current NoSQL adapter. The live Mongo backup job remains deployed from
+its previously built image; its source and recovery scripts are retained in
+Git history at commit `50069e2`. For the new NoSQL staging account, keyless
+backup, restore drill and cutover prerequisites see [BACKUP.md](BACKUP.md).
+Do not run historical deployment, import or seed instructions against
+production.
+
 # Deployment Scripts
 
 Automated scripts for deploying Azure resources for the Recipe Maker application.
