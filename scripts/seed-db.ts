@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Load environment variables from .env file BEFORE importing mongo
+// Load environment variables before initializing the database client.
 config({ path: resolve(__dirname, '../.env') });
 
 // Now we can import modules that depend on env vars
@@ -223,27 +223,19 @@ const sampleRecipes: Omit<Recipe, 'id'>[] = [
 ];
 
 async function seed() {
-  if (process.env.DATA_BACKEND && process.env.DATA_BACKEND !== 'mongo') {
-    throw new Error('The seed script only supports DATA_BACKEND=mongo; refusing to modify Cosmos');
+  if (process.env.ALLOW_DEV_SEED !== 'true' ||
+      process.env.COSMOS_IDENTITY_MODE !== 'developer' ||
+      process.env.COSMOS_NOSQL_ENDPOINT?.includes('recipe-maker-nosql-prod.documents.azure.com')) {
+    throw new Error('Seed requires ALLOW_DEV_SEED=true and a non-production developer account');
   }
   console.log('🌱 Starting database seed...\n');
 
   try {
-    // Import getDb after env is loaded
-    const { getDb } = await import('../lib/db/mongo.js');
-    const db = await getDb();
-    const recipesCollection = db.collection('Recipe');
-
-    // Clear existing recipes (optional - comment out to keep existing data)
-    console.log('Clearing existing recipes...');
-    await recipesCollection.deleteMany({});
-    console.log('✓ Existing recipes cleared\n');
-
-    // Insert sample recipes
+    const { createDocument, newId } = await import('../lib/db/nosql');
     console.log('Inserting sample recipes...');
-    const result = await recipesCollection.insertMany(sampleRecipes);
+    for (const recipe of sampleRecipes) await createDocument('Recipe', { ...recipe, id: newId() });
     
-    console.log(`✓ Successfully inserted ${result.insertedCount} recipes:\n`);
+    console.log(`✓ Successfully inserted ${sampleRecipes.length} recipes:\n`);
     
     for (const recipe of sampleRecipes) {
       console.log(`  • ${recipe.name}`);

@@ -1,4 +1,4 @@
-# Dockerfile for Next.js + MongoDB + Cosmos DB + App Insights
+# Dockerfile for Next.js + Cosmos DB NoSQL + App Insights
 FROM node:26-slim AS base
 WORKDIR /app
 

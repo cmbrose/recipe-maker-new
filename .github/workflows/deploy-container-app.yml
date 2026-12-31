@@ -12,7 +12,6 @@ env:
   LOCATION: centralus
   REGISTRY: recipecontainerregistry
   IMAGE_NAME: recipe-maker-app
-  COSMOS_ACCOUNT: recipe-maker-cosmos
   INSIGHTS_NAME: recipe-maker-insights
 
 concurrency: deploy-production
@@ -35,18 +34,21 @@ jobs:
       - name: Validate backend configuration
         env:
           BACKEND: ${{ vars.PRODUCTION_DATA_BACKEND }}
-          SQL_HEALTH_PROBE_TOKEN: ${{ secrets.SQL_HEALTH_PROBE_TOKEN }}
+          DATABASE: ${{ vars.PRODUCTION_NOSQL_DATABASE }}
+          DATABASE_HEALTH_PROBE_TOKEN: ${{ secrets.DATABASE_HEALTH_PROBE_TOKEN }}
         run: |
-          case "${BACKEND:-mongo}" in
-            mongo) ;;
-            sql)
-              if [[ ! "$SQL_HEALTH_PROBE_TOKEN" =~ ^[A-Za-z0-9_-]{43,128}$ ]]; then
-                echo "SQL readiness token is missing or invalid" >&2
-                exit 1
-              fi
-              ;;
-            *) echo "Invalid production backend" >&2; exit 1 ;;
-          esac
+          if [ "$BACKEND" != nosql ]; then
+            echo "Production NoSQL cutover has not been enabled" >&2
+            exit 1
+          fi
+          if [[ ! "$DATABASE" =~ ^recipe-maker-cutover-[a-z0-9]{6,32}$ ]]; then
+            echo "Production NoSQL database is missing or invalid" >&2
+            exit 1
+          fi
+          if [[ ! "$DATABASE_HEALTH_PROBE_TOKEN" =~ ^[A-Za-z0-9_-]{43,128}$ ]]; then
+            echo "Database readiness token is missing or invalid" >&2
+            exit 1
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -71,22 +73,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Get Cosmos DB connection string
-        id: cosmos
-        run: |
-          CONN=$(az cosmosdb keys list \
-            --name ${{ env.COSMOS_ACCOUNT }} \
-            --resource-group ${{ env.RESOURCE_GROUP }} \
-            --type connection-strings \
-            --query "connectionStrings[?description=='Primary MongoDB Connection String'].connectionString" \
-            --output tsv)
-          # Add database name to connection string
-          CONN="${CONN/10255\//10255\/recipe-maker}"
-          # Add directConnection=true to disable transactions (Cosmos DB requirement)
-          CONN="${CONN}&directConnection=true"
-          echo "::add-mask::$CONN"
-          echo "connection-string=$CONN" >> $GITHUB_OUTPUT
-
       - name: Get Application Insights connection string
         id: insights
         run: |
@@ -102,42 +88,29 @@ jobs:
 
       - name: Deploy to Container Apps
         env:
-          BACKEND: ${{ vars.PRODUCTION_DATA_BACKEND }}
-          SQL_HEALTH_PROBE_TOKEN: ${{ secrets.SQL_HEALTH_PROBE_TOKEN }}
+          DATABASE: ${{ vars.PRODUCTION_NOSQL_DATABASE }}
+          DATABASE_HEALTH_PROBE_TOKEN: ${{ secrets.DATABASE_HEALTH_PROBE_TOKEN }}
         run: |
           az containerapp secret set \
             --name ${{ env.APP_NAME }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --secrets \
-              cosmos-connection="${{ steps.cosmos.outputs.connection-string }}" \
+              "database-health-probe=$DATABASE_HEALTH_PROBE_TOKEN" \
               insights-connection="${{ steps.insights.outputs.connection-string }}" \
               auth-secret="${{ secrets.AUTH_SECRET }}" \
               google-client-id="${{ secrets.GOOGLE_CLIENT_ID }}" \
               google-client-secret="${{ secrets.GOOGLE_CLIENT_SECRET }}" \
             --output none
 
-          backend_env=(DATA_BACKEND=mongo)
-          if [ "${BACKEND:-mongo}" = sql ]; then
-            az containerapp secret set \
-              --name "${{ env.APP_NAME }}" \
-              --resource-group "${{ env.RESOURCE_GROUP }}" \
-              --secrets "sql-health-probe=$SQL_HEALTH_PROBE_TOKEN" \
-              --output none
-            backend_env=(
-              DATA_BACKEND=sql
-              SQL_SERVER=recipemaker-sql-central.database.windows.net
-              SQL_DATABASE=recipe-maker
-              SQL_IDENTITY_MODE=managed
-              SQL_HEALTH_PROBE_TOKEN=secretref:sql-health-probe
-            )
-          fi
-
           az containerapp update \
             --name ${{ env.APP_NAME }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --image ${{ env.REGISTRY }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }} \
             --replace-env-vars \
-              COSMOS_DB_CONNECTION_STRING=secretref:cosmos-connection \
+              COSMOS_NOSQL_ENDPOINT=https://recipe-maker-nosql-prod.documents.azure.com:443/ \
+              COSMOS_NOSQL_DATABASE="$DATABASE" \
+              COSMOS_IDENTITY_MODE=managed \
+              DATABASE_HEALTH_PROBE_TOKEN=secretref:database-health-probe \
               APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:insights-connection \
               AUTH_SECRET=secretref:auth-secret \
               GOOGLE_CLIENT_ID=secretref:google-client-id \
@@ -146,7 +119,6 @@ jobs:
               MCP_AUTH_ISSUER="${{ vars.MCP_AUTH_ISSUER }}" \
               MCP_RESOURCE_URL="${{ vars.MCP_RESOURCE_URL }}" \
               NODE_ENV=production \
-              "${backend_env[@]}" \
             --cpu 1.0 \
             --memory 2.0Gi \
             --min-replicas 1 \
@@ -163,18 +135,18 @@ jobs:
 
       - name: Test database readiness
         env:
-          SQL_HEALTH_PROBE_TOKEN: ${{ secrets.SQL_HEALTH_PROBE_TOKEN }}
+          DATABASE_HEALTH_PROBE_TOKEN: ${{ secrets.DATABASE_HEALTH_PROBE_TOKEN }}
         run: |
           FQDN=$(az containerapp show \
             --name ${{ env.APP_NAME }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --query "properties.configuration.ingress.fqdn" \
             --output tsv)
-          if [ -n "$SQL_HEALTH_PROBE_TOKEN" ]; then
-            case "$SQL_HEALTH_PROBE_TOKEN" in
+          if [ -n "$DATABASE_HEALTH_PROBE_TOKEN" ]; then
+            case "$DATABASE_HEALTH_PROBE_TOKEN" in
               *[!A-Za-z0-9_-]*) echo "Invalid SQL readiness token format" >&2; exit 1 ;;
             esac
-            printf 'header = \"Authorization: Bearer %s\"\n' "$SQL_HEALTH_PROBE_TOKEN" | \
+            printf 'header = \"Authorization: Bearer %s\"\n' "$DATABASE_HEALTH_PROBE_TOKEN" | \
               curl --config - --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "https://$FQDN/api/ready"
           else
             curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "https://$FQDN/api/ready"

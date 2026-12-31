@@ -93,6 +93,10 @@ async function main() {
   if (process.argv.length !== 3 || process.argv[2] !== '--apply') throw new Error('Explicit --apply required');
   const prefix = process.env.BACKUP_PREFIX || '';
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(prefix)) throw new Error('Invalid backup prefix');
+  const target = process.env.NOSQL_TARGET_DATABASE || '';
+  if (target !== 'recipe-maker' && !/^recipe-maker-cutover-[a-z0-9]{6,32}$/.test(target)) {
+    throw new Error('Invalid NoSQL target database');
+  }
   const token = execFileSync('az', ['account', 'get-access-token', '--resource', 'https://storage.azure.com/', '--query', 'accessToken', '-o', 'tsv'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const base = `https://recipemakerbackupcentral.blob.core.windows.net/cosmos-production-backups/${prefix}`;
   async function download(file) {
@@ -112,7 +116,7 @@ async function main() {
   }
   const records = prepareRecords(collections);
   const client = new CosmosClient({ endpoint: 'https://recipe-maker-nosql-prod.documents.azure.com:443/', aadCredentials: new AzureCliCredential() });
-  const db = client.database('recipe-maker');
+  const db = client.database(target);
   for (const name of names) {
     const result = await db.container(name).items.query('SELECT VALUE COUNT(1) FROM c').fetchAll();
     if (result.resources[0] !== 0) throw new Error('Target is not empty');
@@ -125,7 +129,7 @@ async function main() {
       for (const key of systemFields) delete resource[key];
       if (!isDeepStrictEqual(resource, doc)) throw new Error('NoSQL readback mismatch');
     }
-    process.stdout.write(`${name}: imported and verified ${records[name].length}\n`);
+    process.stdout.write(`${name}: imported and verified ${records[name].length} into ${target}\n`);
   }
 }
 

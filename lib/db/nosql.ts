@@ -1,0 +1,116 @@
+import { randomBytes } from 'node:crypto';
+import { AzureCliCredential, ManagedIdentityCredential } from '@azure/identity';
+import { CosmosClient, type Container, type SqlQuerySpec } from '@azure/cosmos';
+
+export type Collection = 'Recipe' | 'Menu' | 'AllowedUser';
+export type StoredDocument = { id: string; createdAt: Date; updatedAt?: Date; lastViewed?: Date | null };
+type WireDocument = Omit<StoredDocument, 'createdAt' | 'updatedAt' | 'lastViewed'> & {
+  createdAt: string; updatedAt?: string; lastViewed?: string | null;
+  [key: string]: unknown;
+};
+
+let client: CosmosClient | undefined;
+
+function container(name: Collection): Container {
+  const endpoint = process.env.COSMOS_NOSQL_ENDPOINT;
+  const database = process.env.COSMOS_NOSQL_DATABASE;
+  if (!endpoint || !database) throw new Error('COSMOS_NOSQL_ENDPOINT and COSMOS_NOSQL_DATABASE are required');
+  const parsed = new URL(endpoint);
+  if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.documents.azure.com') ||
+      parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('Invalid Cosmos NoSQL endpoint');
+  }
+  const mode = process.env.COSMOS_IDENTITY_MODE || 'managed';
+  if (mode !== 'managed' && mode !== 'developer') throw new Error('Invalid COSMOS_IDENTITY_MODE');
+  client ??= new CosmosClient({
+    endpoint,
+    aadCredentials: mode === 'managed' ? new ManagedIdentityCredential() : new AzureCliCredential(),
+  });
+  return client.database(database).container(name);
+}
+
+function decode<T extends StoredDocument>(value: WireDocument): T {
+  const date = (v: string): Date => {
+    const result = new Date(v);
+    if (Number.isNaN(result.valueOf())) throw new Error('Invalid stored date');
+    return result;
+  };
+  const { _rid, _self, _etag, _attachments, _ts, ...document } = value;
+  void _rid; void _self; void _etag; void _attachments; void _ts;
+  return {
+    ...document,
+    createdAt: date(value.createdAt),
+    ...(value.updatedAt === undefined ? {} : { updatedAt: date(value.updatedAt) }),
+    ...(value.lastViewed == null ? {} : { lastViewed: date(value.lastViewed) }),
+  } as T;
+}
+
+function encode<T extends StoredDocument>(value: T): WireDocument {
+  return JSON.parse(JSON.stringify(value)) as WireDocument;
+}
+
+export function newId(): string {
+  return randomBytes(12).toString('hex');
+}
+
+function checkId(id: string): void {
+  if (!/^[a-f0-9]{24}$/.test(id)) throw new Error('Invalid document ID');
+}
+
+export async function listDocuments<T extends StoredDocument>(name: Collection, query: SqlQuerySpec = { query: 'SELECT * FROM c' }): Promise<T[]> {
+  const { resources } = await container(name).items.query<WireDocument>(query).fetchAll();
+  return resources.map(decode<T>);
+}
+
+export async function getDocument<T extends StoredDocument>(name: Collection, id: string): Promise<T | null> {
+  checkId(id);
+  try {
+    const { resource } = await container(name).item(id, id).read<WireDocument>();
+    return resource ? decode<T>(resource) : null;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
+export async function createDocument<T extends StoredDocument>(name: Collection, value: T): Promise<void> {
+  checkId(value.id);
+  await container(name).items.create(encode(value));
+}
+
+export async function deleteDocument(name: Collection, id: string): Promise<void> {
+  checkId(id);
+  try {
+    await container(name).item(id, id).delete();
+  } catch (error) {
+    if ((error as { code?: number }).code !== 404) throw error;
+  }
+}
+
+export async function mutateDocument<T extends StoredDocument>(
+  name: Collection, id: string, mutate: (doc: T) => T,
+): Promise<T | null> {
+  checkId(id);
+  const item = container(name).item(id, id);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const { resource, headers } = await item.read<WireDocument>();
+      if (!resource) return null;
+      const etag = headers.etag;
+      if (typeof etag !== 'string' || !etag) throw new Error('Cosmos read did not return an ETag');
+      const next = mutate(decode<T>(resource));
+      if (next.id !== id) throw new Error('Document ID cannot change');
+      await item.replace(encode(next), { accessCondition: { type: 'IfMatch', condition: etag } });
+      return next;
+    } catch (error) {
+      const code = (error as { code?: number }).code;
+      if (code === 404) return null;
+      if (code !== 412 || attempt === 4) throw error;
+    }
+  }
+  throw new Error('Concurrent modification retries exhausted');
+}
+
+export async function checkNoSqlHealth(): Promise<void> {
+  await container('Recipe').items.query({ query: 'SELECT TOP 1 VALUE c.id FROM c' }, { maxItemCount: 1 }).fetchNext();
+}
