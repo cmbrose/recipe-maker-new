@@ -17,6 +17,7 @@ it.each([
   const result = await proxy(new NextRequest(`https://example.test${path}`, { method }));
   expect(result.status).toBe(503);
   expect(result.headers.get('cache-control')).toBe('no-store');
+  expect(result.headers.get('content-security-policy')).toContain("'nonce-");
 });
 
 it.each(['/api/live', '/api/health', '/api/ready'])('allows %s while frozen', async path => {

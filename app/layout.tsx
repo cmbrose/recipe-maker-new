@@ -4,6 +4,8 @@ import { Providers } from './providers';
 import { MainNav } from '@/components/layout/MainNav';
 import { Toaster } from 'sonner';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'Recipe Maker',
   description: 'Organize your recipes and plan your meals',

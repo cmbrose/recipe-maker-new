@@ -96,6 +96,28 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 The app will automatically reload when you make changes.
 
+### Content security policy
+
+HTML is rendered dynamically with a fresh CSP script nonce per request and is
+marked `private, no-store`. Do not cache HTML or React Server Component
+responses at a CDN or reverse proxy: a cached response would reuse its nonce.
+This disables static page rendering and increases server rendering work.
+Static Next.js assets retain their normal caching.
+
+Production `connect-src` permits same-origin requests and, if configured at
+build time, the origin of `NEXT_PUBLIC_API_URL`. Set that variable to a
+relative path or an HTTP(S) URL without credentials. The app uses same-origin
+API calls by default; Google sign-in redirects the browser, MCP OAuth is
+server-side, and Application Insights uses the server-side SDK. No browser
+origins are required for those integrations. Development additionally permits
+WebSockets and `unsafe-eval` for Next.js tooling. Inline styles remain allowed;
+remote HTTPS images remain allowed for recipe images. Client-side Zod
+validation runs without its eval-based JIT to comply with the production CSP.
+
+The proxy applies the policy to maintenance, rejection and rate-limit
+responses as well as requests forwarded to Next.js. Preserve its check order
+and CSP handling when modifying the proxy.
+
 ### App icons
 
 `assets/recipe-favicon.svg` is the logo source for `app/favicon.ico` and

@@ -10,6 +10,7 @@ beforeEach(() => jest.mocked(sessionEmail).mockReset());
 it('rejects Next-Action requests, including on non-API paths', async () => {
   const response = await proxy(new NextRequest('https://example.com/', { headers: { 'Next-Action': '' } }));
   expect(response.status).toBe(403);
+  expect(response.headers.get('content-security-policy')).toContain("'nonce-");
 });
 
 it('limits signed-in users independently of IP and other users', async () => {
@@ -21,6 +22,7 @@ it('limits signed-in users independently of IP and other users', async () => {
     headers: { 'x-forwarded-for': '198.51.100.10' },
   }));
   expect(blocked.status).toBe(429);
+  expect(blocked.headers.get('content-security-policy')).toContain("'nonce-");
   expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0);
   jest.mocked(sessionEmail).mockResolvedValue('proxy-other@example.com');
   expect((await proxy(new NextRequest('https://example.com/api/recipes'))).status).toBe(200);
@@ -38,4 +40,5 @@ it('rejects chunked oversize bodies before forwarding', async () => {
     method: 'POST', body, duplex: 'half',
   } as NonNullable<ConstructorParameters<typeof NextRequest>[1]> & { duplex: 'half' }));
   expect(response.status).toBe(413);
+  expect(response.headers.get('content-security-policy')).toContain("'nonce-");
 });
