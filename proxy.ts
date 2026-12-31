@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clientIp, isCrawler } from '@/lib/security/client';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { sessionEmail } from '@/lib/security/session';
+import { nextWithContentSecurityPolicy, withContentSecurityPolicy } from '@/lib/content-security-policy';
 
 // Requests per minute per IP for anonymous clients
 const OVERALL_LIMIT = 120;
@@ -11,11 +12,11 @@ const DATA_LIMIT = 40;
 
 export async function proxy(request: NextRequest) {
   if (isCrawler(request.headers.get('user-agent'))) {
-    return new NextResponse('Forbidden', { status: 403 });
+    return withContentSecurityPolicy(new NextResponse('Forbidden', { status: 403 }));
   }
 
   if (await sessionEmail(request.headers.get('cookie'))) {
-    return NextResponse.next();
+    return nextWithContentSecurityPolicy(request);
   }
 
   const ip = clientIp(request.headers.get('x-forwarded-for'));
@@ -26,13 +27,13 @@ export async function proxy(request: NextRequest) {
     rateLimit(`all:${ip}`, OVERALL_LIMIT) || (isData ? rateLimit(`data:${ip}`, DATA_LIMIT) : 0);
 
   if (retryAfter) {
-    return NextResponse.json(
+    return withContentSecurityPolicy(NextResponse.json(
       { error: 'Too Many Requests', message: 'Rate limit exceeded' },
       { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-    );
+    ));
   }
 
-  return NextResponse.next();
+  return nextWithContentSecurityPolicy(request);
 }
 
 export const config = {
