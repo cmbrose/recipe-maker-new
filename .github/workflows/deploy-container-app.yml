@@ -35,6 +35,7 @@ jobs:
         env:
           BACKEND: ${{ vars.PRODUCTION_DATA_BACKEND }}
           DATABASE: ${{ vars.PRODUCTION_NOSQL_DATABASE }}
+          WRITE_FREEZE: ${{ vars.PRODUCTION_WRITE_FREEZE }}
           DATABASE_HEALTH_PROBE_TOKEN: ${{ secrets.DATABASE_HEALTH_PROBE_TOKEN }}
         run: |
           if [ "$BACKEND" != nosql ]; then
@@ -47,6 +48,10 @@ jobs:
           fi
           if [[ ! "$DATABASE_HEALTH_PROBE_TOKEN" =~ ^[A-Za-z0-9_-]{43,128}$ ]]; then
             echo "Database readiness token is missing or invalid" >&2
+            exit 1
+          fi
+          if [[ "$WRITE_FREEZE" != true && "$WRITE_FREEZE" != false ]]; then
+            echo "Production write freeze must be explicitly configured" >&2
             exit 1
           fi
 
@@ -89,6 +94,7 @@ jobs:
       - name: Deploy to Container Apps
         env:
           DATABASE: ${{ vars.PRODUCTION_NOSQL_DATABASE }}
+          WRITE_FREEZE: ${{ vars.PRODUCTION_WRITE_FREEZE }}
           DATABASE_HEALTH_PROBE_TOKEN: ${{ secrets.DATABASE_HEALTH_PROBE_TOKEN }}
         run: |
           az containerapp secret set \
@@ -110,6 +116,7 @@ jobs:
               COSMOS_NOSQL_ENDPOINT=https://recipe-maker-nosql-prod.documents.azure.com:443/ \
               COSMOS_NOSQL_DATABASE="$DATABASE" \
               COSMOS_IDENTITY_MODE=managed \
+              WRITE_FREEZE="$WRITE_FREEZE" \
               DATABASE_HEALTH_PROBE_TOKEN=secretref:database-health-probe \
               APPLICATIONINSIGHTS_CONNECTION_STRING=secretref:insights-connection \
               AUTH_SECRET=secretref:auth-secret \

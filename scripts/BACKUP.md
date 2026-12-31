@@ -66,12 +66,17 @@ BACKUP_PREFIX='<verified-nosql-backup-prefix>' node scripts/restore-nosql-backup
 5. Provision a dedicated `DATABASE_HEALTH_PROBE_TOKEN` GitHub Actions secret
    with at least 32 bytes of entropy in base64url form. Set
    `PRODUCTION_NOSQL_DATABASE` to the verified cutover database and only then
-   set `PRODUCTION_DATA_BACKEND=nosql`. Review the deployment and obtain
-   separate owner approval before switching or merging. The workflow fails
-   closed while the selector is still `mongo`.
+   set `PRODUCTION_DATA_BACKEND=nosql` and `PRODUCTION_WRITE_FREEZE=true`.
+   The deployed app then returns 503 for all routes except health and protected
+   readiness, including signed-in views and MCP writes. Review the deployment
+   and obtain separate owner approval before switching or merging. The workflow
+   fails closed while the selector is still `mongo`.
 6. Verify authenticated `/api/ready`, recipes, menus, OAuth and allowlist,
    write paths, and backup monitoring. An anonymous `/api/health` or
-   `/api/live` only checks process liveness, not database readiness.
+   `/api/live` only checks process liveness, not database readiness. Once the
+   frozen deployment is verified, set `PRODUCTION_WRITE_FREEZE=false` and
+   update the app's `WRITE_FREEZE=false` environment setting to reopen service.
+   Confirm the new revision and readiness before allowing further deployments.
 
 Once NoSQL accepts writes, Mongo becomes stale. Rolling back without a tested
 NoSQL-to-Mongo reconciliation can lose writes; freeze writes and preserve a
