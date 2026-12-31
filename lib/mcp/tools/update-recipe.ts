@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { getRecipe, updateRecipe } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
 import type { IngredientGroup, UpdateRecipeInput } from '@/types/recipe';
+import { recipeBrowserUrlBuilder } from '../recipe-url';
 
 // Zod schema for ingredient groups
 const ingredientGroupSchema = z.object({
@@ -165,6 +166,7 @@ export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
       notes: resolvedNotes,
     };
 
+    const urlForRecipe = recipeBrowserUrlBuilder();
     const recipe = await updateRecipe(input);
 
     return {
@@ -179,7 +181,7 @@ export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
               name: recipe.name,
               tags: recipe.tags,
               sourceKind: recipe.sourceKind,
-              browserUrl: `https://brose-recipes.com/recipes/${recipe.id}`,
+              browserUrl: urlForRecipe(recipe.id),
             },
           }, null, 2),
         },

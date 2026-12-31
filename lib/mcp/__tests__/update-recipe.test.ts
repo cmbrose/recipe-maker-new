@@ -38,6 +38,8 @@ const existingRecipe: Recipe = {
 };
 
 beforeEach(() => {
+  process.env.MCP_AUTH_ISSUER = 'https://issuer.example.com/';
+  process.env.MCP_RESOURCE_URL = 'https://staging.example.com/api/mcp';
   jest.clearAllMocks();
   mockGetRecipe.mockResolvedValue(existingRecipe);
   mockUpdateRecipe.mockImplementation(async (input) => ({
@@ -45,6 +47,11 @@ beforeEach(() => {
     ...input,
     updatedAt: new Date('2024-01-03'),
   }));
+});
+
+afterAll(() => {
+  delete process.env.MCP_AUTH_ISSUER;
+  delete process.env.MCP_RESOURCE_URL;
 });
 
 describe('update_recipe tool', () => {
@@ -89,6 +96,7 @@ describe('update_recipe tool', () => {
       const body = JSON.parse(result.content[0].text);
       expect(body.success).toBe(true);
       expect(body.message).toContain('updated');
+      expect(body.recipe.browserUrl).toBe('https://staging.example.com/recipes/recipe123');
     });
   });
 

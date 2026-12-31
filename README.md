@@ -111,6 +111,17 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 The app will automatically reload when you make changes.
 
+### App icons
+
+`assets/recipe-favicon.svg` is the logo source for `app/favicon.ico` and
+`app/apple-icon.png`. The Apple icon is a 180x180 PNG with a solid green
+background; iOS applies its own rounded corners. Next.js automatically adds
+the `apple-touch-icon` link for this file so Safari uses the logo for
+**Add to Home Screen**. Update both icons when changing the logo.
+
+If an existing iPhone home-screen shortcut still shows an old icon, remove
+it and add it again after the updated app is deployed.
+
 ### Available Scripts
 
 - `pnpm dev` - Start development server with Turbopack

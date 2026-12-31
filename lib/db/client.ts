@@ -39,7 +39,7 @@ export { ObjectId };
 // Helper to get database
 export async function getDatabase(): Promise<Db> {
   const client = await getClient();
-  return client.db('recipe-maker');
+  return client.db(process.env.COSMOS_DB_NAME || 'recipe-maker');
 }
 
 // Helper to get collections with types

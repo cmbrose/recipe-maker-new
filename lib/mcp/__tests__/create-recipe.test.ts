@@ -38,9 +38,16 @@ const validArgs = {
 };
 
 beforeEach(() => {
+  process.env.MCP_AUTH_ISSUER = 'https://issuer.example.com/';
+  process.env.MCP_RESOURCE_URL = 'https://staging.example.com/api/mcp';
   jest.clearAllMocks();
   mockCreateRecipe.mockResolvedValue(createdRecipe);
   mockMarkRecipeAsViewed.mockResolvedValue(undefined);
+});
+
+afterAll(() => {
+  delete process.env.MCP_AUTH_ISSUER;
+  delete process.env.MCP_RESOURCE_URL;
 });
 
 describe('create_recipe tool', () => {
@@ -91,7 +98,7 @@ describe('create_recipe tool', () => {
       const result = await createRecipeTool.handler(validArgs);
 
       const body = JSON.parse(result.content[0].text);
-      expect(body.recipe.browserUrl).toContain('recipe123');
+      expect(body.recipe.browserUrl).toBe('https://staging.example.com/recipes/recipe123');
     });
   });
 });
