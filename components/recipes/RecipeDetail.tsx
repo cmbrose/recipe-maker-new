@@ -68,8 +68,8 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Title with Tags and Edit Button Inline */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <h1 className="text-4xl font-bold tracking-tight flex-1">{recipe.name}</h1>
-        <div className="flex items-center gap-4 flex-wrap">
+        <h1 className="min-w-0 basis-full break-words text-3xl font-semibold tracking-tight sm:flex-1 sm:basis-auto sm:text-4xl">{recipe.name}</h1>
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="flex gap-2 flex-wrap">
             {recipe.tags && recipe.tags.length > 0 ? (
               recipe.tags.map((tag) => (
@@ -133,7 +133,7 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
           <Card>
             <CardHeader>
               <CardTitle>Directions</CardTitle>
-              <div className="flex gap-4 text-sm text-muted-foreground">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 {recipe.prepTime && <span>Prep: {recipe.prepTime}</span>}
                 {recipe.cookTime && <span>Cook: {recipe.cookTime}</span>}
                 {recipe.totalTime && <span>Total: {recipe.totalTime}</span>}
@@ -172,7 +172,7 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
 
       {/* Source URL at bottom */}
       {recipe.source && (
-        <div className="text-xs italic text-muted-foreground/60 pt-4">
+        <div className="break-all text-xs italic text-muted-foreground pt-4">
           {recipe.sourceKind === 'url' ? (
             <a
               href={recipe.source}
