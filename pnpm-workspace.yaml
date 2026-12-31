@@ -9,7 +9,19 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 
+# Keep vulnerable transitive dependencies on patched releases until upstream ranges catch up.
+overrides:
+  "@opentelemetry/instrumentation-http": "^0.222.0"
+  css-select: "^7.0.0"
+  css-what: "^8.1.0"
+  domutils: "^4.1.0"
+  parse5: "^8.1.1"
+
 auditConfig:
   ignoreGhsas:
     # MongoDB driver SRV validation; we use mongodb:// URIs and the fix drops Cosmos 4.2
     - GHSA-qmhq-mh7j-xr7c
+
+# cheerio-select 2.1 targets the css-select 5/domutils 3 APIs.
+patchedDependencies:
+  cheerio-select@2.1.0: patches/cheerio-select@2.1.0.patch

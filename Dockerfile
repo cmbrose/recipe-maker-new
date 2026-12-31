@@ -1,16 +1,17 @@
-# Dockerfile for Next.js + MongoDB + Cosmos DB + App Insights
-FROM node:26-slim AS base
+# Build the standalone Next.js server.
+FROM node:26-slim AS build
 WORKDIR /app
 
 # Install dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN npm install -g pnpm@11.29.1 && pnpm install --frozen-lockfile
+COPY patches ./patches
+RUN npx -y pnpm@11.29.1 install --frozen-lockfile
 
 # Copy source
 COPY . .
 
 # Build Next.js app
-RUN pnpm build
+RUN npx -y pnpm@11.29.1 build
 
 # Production image
 FROM node:26-slim AS runner
@@ -18,19 +19,18 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
 
-# Copy built app and dependencies
-COPY --from=base /app/.next ./.next
-COPY --from=base /app/node_modules ./node_modules
-COPY --from=base /app/public ./public
-COPY --from=base /app/package.json ./package.json
-COPY --from=base /app/instrumentation.ts ./instrumentation.ts
-COPY --from=base /app/next.config.ts ./next.config.ts
+# Copy only the traced production server and static assets.
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
 
-# Create a non-root user
+# Keep application files root-owned; grant runtime write access only to the Next.js cache.
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs && \
-    chown -R nextjs:nodejs /app
+    mkdir -p .next/cache && \
+    chown nextjs:nodejs .next/cache
 
 USER nextjs
 
@@ -39,7 +39,7 @@ EXPOSE 3000
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3000/api/live', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
+  CMD node -e "require('http').get('http://127.0.0.1:3000/api/live', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
 
-# Start the app directly with node
-CMD ["node_modules/.bin/next", "start"]
+# Start the standalone server.
+CMD ["node", "server.js"]

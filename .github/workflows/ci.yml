@@ -11,8 +11,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - run: npm install -g pnpm@11.29.1
@@ -20,13 +20,58 @@ jobs:
       - run: pnpm lint
       - run: pnpm exec next typegen && pnpm exec tsc --noEmit
       - run: pnpm test
-      # Non-critical findings are currently only in transitive deps without compatible fixes.
-      # The ignored MongoDB advisory only affects mongodb+srv:// URIs; the fix needs Cosmos 4.4+.
-      - run: pnpm audit --prod --audit-level critical
+      # MongoDB's moderate OIDC advisory remains until the database-layer replacement; higher severities fail this gate.
+      - run: pnpm audit --prod --audit-level high
 
   image:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 30s
     steps:
-      - uses: actions/checkout@v7
-      - run: docker build .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build production image
+        run: docker build --tag recipe-maker-test .
+      - name: Build backup images
+        run: |
+          docker build --file Dockerfile.backup --tag recipe-maker-backup-test .
+          docker build --file Dockerfile.backup-sql --tag recipe-maker-backup-sql-test .
+      - name: Verify container health and permissions
+        run: |
+          docker run --detach --name recipe-maker-test \
+            --publish 3000:3000 \
+            --add-host host.docker.internal:host-gateway \
+            --env COSMOS_DB_CONNECTION_STRING='mongodb://host.docker.internal:27017/recipe-maker?directConnection=true' \
+            recipe-maker-test
+          for attempt in {1..36}; do
+            status="$(docker inspect --format='{{.State.Health.Status}}' recipe-maker-test)"
+            if [ "$status" = healthy ]; then
+              break
+            fi
+            if [ "$status" = unhealthy ]; then
+              docker logs recipe-maker-test
+              exit 1
+            fi
+            sleep 5
+          done
+          if [ "$status" != healthy ]; then
+            docker logs recipe-maker-test
+            exit 1
+          fi
+          for route in /api/live /api/health /api/ready; do
+            if ! curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors --max-time 10 "http://127.0.0.1:3000$route"; then
+              docker logs recipe-maker-test
+              exit 1
+            fi
+          done
+          test "$(docker inspect --format='{{.Config.User}}' recipe-maker-test)" = nextjs
+          docker exec recipe-maker-test sh -c 'test "$(stat -c %u /app/server.js)" = 0 && test -w /app/.next/cache && ! test -w /app && ! test -w /app/.next && ! test -w /app/server.js'

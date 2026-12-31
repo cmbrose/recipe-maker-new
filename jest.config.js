@@ -10,6 +10,7 @@ const createJestConfig = nextJest({
 const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'node',
+  modulePathIgnorePatterns: ['<rootDir>/.next/standalone/'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
   },

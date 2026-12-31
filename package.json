@@ -29,7 +29,6 @@
     "@radix-ui/react-slot": "^1.5.4",
     "@radix-ui/react-tooltip": "^1.5.1",
     "@tanstack/react-query": "^5.108.9",
-    "@tanstack/react-query-devtools": "^5.108.9",
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -49,8 +48,8 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "@tanstack/react-query-devtools": "^5.108.9",
     "@testing-library/jest-dom": "^8.0.0",
-    "@types/cheerio": "^1.0.0",
     "@types/jest": "^30.0.0",
     "@types/mssql": "^12.3.2",
     "@types/node": "^26",
