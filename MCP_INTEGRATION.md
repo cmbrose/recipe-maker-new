@@ -46,14 +46,19 @@ Confirm the tenant's pricing and client-registration features before use.
    registration solely as a workaround for an incompatible client.
 4. Add and deploy this **Post Login Action**, then add it to the login flow.
    Its security contract is required by the MCP server. The action only adds
-   the claim for this API and rejects profiles that aren't a single verified
-   Google identity. Verify these Auth0 event fields with the actual tenant,
-   including refresh-token exchanges, before production:
+   the claim for the listed APIs and rejects profiles that aren't a single
+   verified Google identity. Add each isolated staging API identifier to the
+   list when it is configured and remove it when that API is retired. Verify
+   these Auth0 event fields with the actual tenant, including refresh-token
+   exchanges, before production:
 
    ```javascript
    exports.onExecutePostLogin = async (event, api) => {
-     const resource = 'https://brose-recipes.com/api/mcp';
-     if (event.resource_server?.identifier !== resource) return;
+     const resources = [
+       'https://brose-recipes.com/api/mcp',
+       'https://recipe-maker-mcp-staging.proudglacier-af1367a2.centralus.azurecontainerapps.io/api/mcp',
+     ];
+     if (!resources.includes(event.resource_server?.identifier)) return;
      const user = event.user;
      if (
        event.connection?.strategy !== 'google-oauth2' ||
@@ -180,6 +185,10 @@ Also validate PKCE, redirect rejection, and refresh against the real provider.
 These live checks are separate from the automated tests. Keep the staging app
 and test database isolated, and stop or remove test resources when no longer
 needed according to the owner's retention preference.
+
+The staging tenant has rejected an unregistered Claude callback, a missing PKCE
+challenge, and a `plain` challenge. An S256 request reached the login page; this
+does not validate the token exchange, client connection, or refresh flow.
 
 ## Verify and troubleshoot
 
