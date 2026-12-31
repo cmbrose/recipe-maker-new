@@ -2,6 +2,8 @@
 
 import { NextResponse } from 'next/server';
 import { z, core } from 'zod';
+import { RequestBodyTooLargeError } from '@/lib/security/body-limit';
+import { InvalidJsonBodyError } from './api-request';
 
 /**
  * Standard API error response
@@ -40,6 +42,17 @@ export function errorResponse(
     response.details = details;
   }
   return NextResponse.json(response, { status });
+}
+
+export function bodyTooLargeResponse(error: RequestBodyTooLargeError): NextResponse {
+  return errorResponse('Payload Too Large', error.message, 413);
+}
+
+export function rateLimitResponse(retryAfter: number): NextResponse {
+  return NextResponse.json(
+    { error: 'Too Many Requests', message: 'Rate limit exceeded' },
+    { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+  );
 }
 
 /**
@@ -94,6 +107,12 @@ export function withErrorHandling<T extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
+      if (error instanceof RequestBodyTooLargeError) {
+        return bodyTooLargeResponse(error);
+      }
+      if (error instanceof InvalidJsonBodyError) {
+        return errorResponse('Invalid JSON', error.message, 400);
+      }
       if (error instanceof z.ZodError) {
         return validationErrorResponse(error);
       }

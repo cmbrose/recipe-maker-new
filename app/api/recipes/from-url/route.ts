@@ -12,6 +12,8 @@ import {
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
 import { UnsupportedSiteError, ParsingError, ScraperError } from '@/types/scraper';
+import { readJsonBody } from '@/lib/utils/api-request';
+import { z } from 'zod';
 
 /**
  * POST /api/recipes/from-url
@@ -22,15 +24,15 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const authError = await requireAuth();
   if (authError) return authError;
 
-  const body = await request.json();
+  const body = await readJsonBody(request);
 
   // Validate URL
-  const validation = UrlSchema.safeParse(body.url);
+  const validation = z.object({ url: UrlSchema }).safeParse(body);
   if (!validation.success) {
     return validationErrorResponse(validation.error);
   }
 
-  const url = validation.data;
+  const url = validation.data.url;
 
   try {
     // Scrape and create recipe
