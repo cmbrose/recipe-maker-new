@@ -35,7 +35,10 @@ Confirm the tenant's pricing and client-registration features before use.
    Enable the Resource Parameter Compatibility Profile and issuer in
    authorization responses as described in the
    [Auth0 MCP guide](https://auth0.com/ai/docs/mcp/get-started/authorization-for-your-mcp-server).
-   Ensure the API grants `mcp:access` to authorized users and clients.
+   Ensure the API grants `mcp:access` to authorized users and clients. Enable
+   **Allow Offline Access** if clients should obtain refresh tokens; without it,
+   Claude may require another sign-in when its access token expires. Apply the
+   same setting separately to the staging API when testing refresh.
 2. Enable only the Google social connection for MCP clients. Disable account
    linking for these users, and ensure the Auth0 primary profile's verified
    email is sourced exclusively from that Google identity. Never allow users
@@ -43,6 +46,8 @@ Confirm the tenant's pricing and client-registration features before use.
 3. Configure authorization-code flow with S256 PKCE, short-lived access tokens,
    and strict client-specific redirect URI validation. Use standards-based
    CIMD or a securely registered client as supported by the tenant and client.
+   Public-client refresh tokens must be rotated or sender-constrained; verify
+   the client and Auth0 settings support this before enabling offline access.
    Auth0's dynamic CIMD is an early-access feature; verify availability and
    exact discovery metadata in the tenant. Do not enable unrestricted
    registration solely as a workaround for an incompatible client.
@@ -190,7 +195,12 @@ needed according to the owner's retention preference.
 
 The staging tenant has rejected an unregistered Claude callback, a missing PKCE
 challenge, and a `plain` challenge. An S256 request reached the login page; this
-does not validate the token exchange, client connection, or refresh flow.
+alone does not validate the token exchange or refresh flow. Claude subsequently
+connected and made authorized calls. During refresh testing, Auth0 recorded a
+successful refresh exchange after offline access was enabled; confirm the
+event's staging audience and successful use without another interactive sign-in.
+Claude reported retries during the test, so do not treat the exchange alone as
+proof that the end-to-end refresh experience is reliable.
 
 ## Verify and troubleshoot
 
