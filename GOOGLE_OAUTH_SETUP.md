@@ -106,6 +106,7 @@ The following operations require authentication:
 
 ### Recipes
 - **Create** recipe (manual entry) - `POST /api/recipes`
+- **Create** recipe from a URL - `POST /api/recipes/from-url`
 - **Update** recipe - `PUT /api/recipes/[id]`
 - **Delete** recipe - `DELETE /api/recipes/[id]`
 
@@ -122,7 +123,6 @@ The following operations require authentication:
 
 - View recipes - `GET /api/recipes`, `GET /api/recipes/[id]`
 - Search recipes - `GET /api/recipes/search`
-- Create recipe from URL - `POST /api/recipes/from-url` ⚠️ **Special case**
 - View menus - `GET /api/menus`, `GET /api/menus/[id]`
 
 ## Troubleshooting

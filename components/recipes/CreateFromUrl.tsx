@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { signIn, useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,17 +10,31 @@ import { Loader2, AlertCircle } from 'lucide-react';
 
 interface CreateFromUrlProps {
     onSuccess?: (recipeId: string) => void;
+    initialUrl?: string;
 }
 
-export function CreateFromUrl({ onSuccess }: CreateFromUrlProps) {
+export function importCallbackUrl(url: string) {
+    const params = new URLSearchParams();
+    if (url) params.set('url', url);
+    const query = params.toString();
+    return `/recipes/new/from-url${query ? `?${query}` : ''}`;
+}
+
+export function CreateFromUrl({ onSuccess, initialUrl = '' }: CreateFromUrlProps) {
     const router = useRouter();
-    const [url, setUrl] = useState('');
+    const { status } = useSession();
+    const [url, setUrl] = useState(initialUrl);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
+
+        if (status !== 'authenticated') {
+            setError('Sign in before importing a recipe');
+            return;
+        }
 
         if (!url.trim()) {
             setError('Please enter a URL');
@@ -77,7 +92,9 @@ export function CreateFromUrl({ onSuccess }: CreateFromUrlProps) {
             <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="space-y-2">
+                        <label htmlFor="recipe-url" className="text-sm font-medium">Recipe URL</label>
                         <Input
+                            id="recipe-url"
                             type="url"
                             placeholder="https://example.com/recipe"
                             value={url}
@@ -110,16 +127,26 @@ export function CreateFromUrl({ onSuccess }: CreateFromUrlProps) {
                         >
                             Cancel
                         </Button>
-                        <Button type="submit" disabled={isLoading} className="flex-1">
-                            {isLoading ? (
-                                <>
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                    Importing Recipe...
-                                </>
-                            ) : (
-                                'Import Recipe'
-                            )}
-                        </Button>
+                        {status === 'unauthenticated' ? (
+                            <Button
+                                type="button"
+                                className="flex-1"
+                                onClick={() => signIn('google', { callbackUrl: importCallbackUrl(url) })}
+                            >
+                                Sign in to import
+                            </Button>
+                        ) : (
+                            <Button type="submit" disabled={isLoading || status !== 'authenticated'} className="flex-1">
+                                {status === 'loading' ? 'Checking sign-in...' : isLoading ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        Importing Recipe...
+                                    </>
+                                ) : (
+                                    'Import Recipe'
+                                )}
+                            </Button>
+                        )}
                     </div>
                 </form>
 

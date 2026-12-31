@@ -166,7 +166,7 @@ The application uses Google OAuth for authentication. Write operations (create, 
 - Create (manual) ✅ Auth Required
 - Update ✅ Auth Required
 - Delete ✅ Auth Required
-- Create from URL ⚠️ Public (special case)
+- Create from URL ✅ Auth Required
 - View/List/Search ❌ Public
 
 **Menus:**
@@ -175,6 +175,18 @@ The application uses Google OAuth for authentication. Write operations (create, 
 - View/List ❌ Public
 
 For detailed setup instructions, see [GOOGLE_OAUTH_SETUP.md](GOOGLE_OAUTH_SETUP.md).
+
+### Import from an iPhone share sheet
+
+Create a shortcut in the Shortcuts app:
+
+1. Create a shortcut, open its details, enable **Show in Share Sheet**, and set it to accept **URLs** and **Safari web pages**.
+2. Add **Get URLs from Input** using the shortcut input.
+3. Add **URL Encode** (Encode mode) using the URLs from the previous action. Encoding the entire recipe URL preserves its own query parameters.
+4. Add a **Text** action containing `https://brose-recipes.com/recipes/new/from-url?url=` followed immediately by the URL Encoded magic variable.
+5. Add **Open URLs**, using the Text action's output, and save the shortcut.
+
+Share a supported recipe page to the shortcut. The import page displays the URL; sign in with an allowlisted Google account if prompted, review the URL, then tap **Import Recipe**. Opening the link or signing in does not import anything by itself. The shortcut opens a page instead of making an unauthenticated API request.
 
 ## Supported Recipe Sites (Planned)
 
