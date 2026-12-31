@@ -8,8 +8,3 @@ allowBuilds:
   protobufjs: true
   sharp: true
   unrs-resolver: true
-
-auditConfig:
-  ignoreGhsas:
-    # MongoDB driver SRV validation; we use mongodb:// URIs and the fix drops Cosmos 4.2
-    - GHSA-qmhq-mh7j-xr7c

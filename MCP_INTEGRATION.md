@@ -134,47 +134,39 @@ pnpm build
 The MCP tests use a test JWKS and mocked services; they do not prove a real
 Auth0 login, refresh, client registration, or database write works.
 
-For interactive testing, use a **separate, empty development database**, never
-production data. Set its connection string in `.env.local` (do not commit it),
-and set `COSMOS_DB_NAME` to the isolated database name. The application defaults
-to `recipe-maker` if this variable is omitted, so check the value before
-starting the server or writing data. Set `MCP_AUTH_ISSUER` and
+For interactive testing, use a **separate, empty NoSQL development database**,
+never production data. Set `COSMOS_NOSQL_ENDPOINT`, `COSMOS_NOSQL_DATABASE`
+and `COSMOS_IDENTITY_MODE=developer` in `.env.local`, and use `az login` with
+database-scoped data access. Check both account and database before writes.
+Set `MCP_AUTH_ISSUER` and
 `MCP_RESOURCE_URL` in `.env.local`, start with `pnpm dev`, and use the exact
 resource URL as a separate Auth0 API identifier. A local `http://localhost`
 resource is accepted by the application, but the authorization provider and
 client must also support that identifier and be able to reach the endpoint;
 a hosted Claude connector cannot reach your machine's localhost.
 
-The allowlist CLI loads `.env`, not `.env.local`. Set the connection string
-and database name in the CLI environment explicitly, for example by loading
-them securely from your development secret store, then run `pnpm user:list`
+The allowlist CLI loads `.env`, not `.env.local`. Set the endpoint, database
+and identity mode in the CLI environment explicitly, then run `pnpm user:list`
 and `pnpm user:add <test-google-email>`. Confirm both the account and database
 name before running the command: it changes the selected database. Do not copy
-production allowlists or connection strings into test fixtures.
+production allowlists into test fixtures.
 
 ## Isolated hosted development deployment
 
 Use a separate Container App and image tag, not the production app or the
-production deployment workflow. Point `COSMOS_DB_CONNECTION_STRING` at a
-development Cosmos account and explicitly set `COSMOS_DB_NAME` to its isolated
-test database. Store the connection string and any application secrets as
-Container App secrets, not in source, image layers, logs, or shell history.
+production deployment workflow. Point `COSMOS_NOSQL_ENDPOINT` and
+`COSMOS_NOSQL_DATABASE` at a separate NoSQL development account and database.
+Grant its managed identity scoped data access and keep application secrets in
+Container App secrets, not source, images, logs, or shell history.
 Use a separate Auth0 API whose identifier is exactly the staging app's HTTPS
 `/api/mcp` URL; set `MCP_RESOURCE_URL` to that same URL and `MCP_AUTH_ISSUER`
 to the tenant's issuer, including its trailing slash. The Post Login Action
 must apply the same verified-Google checks to the staging resource, and the
 test client needs an explicit grant for that API.
 
-For this project, the isolated test database is `recipe-maker-mcp-test` in the
-`recipe-maker-cosmos-dev` account in resource group `recipe-maker-rg`. Its
-`AllowedUser` and `Recipe` collections are for disposable test data. This is
-separate from the existing `recipe-maker` database. Verify the selected account
-and `COSMOS_DB_NAME` before using the allowlist CLI or performing writes.
-The staging Container App is `recipe-maker-mcp-staging` in that resource group,
-with endpoint
-`https://recipe-maker-mcp-staging.proudglacier-af1367a2.centralus.azurecontainerapps.io/api/mcp`.
-Leave `DATA_BACKEND` unset so staging continues to use the isolated Cosmos
-database, including when integrating the SQL migration work in PR #21.
+The existing MCP staging app and `recipe-maker-cosmos-dev` use the Mongo API;
+they are not compatible with this NoSQL adapter until separately reprovisioned.
+Do not point this adapter at the production NoSQL staging copy for testing.
 
 After deployment, check the staging metadata and unauthenticated challenge
 using the URLs below with `STAGING_ORIGIN` set to the staging HTTPS origin:

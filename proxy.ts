@@ -12,6 +12,15 @@ const OVERALL_LIMIT = 120;
 const DATA_LIMIT = 40;
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (process.env.WRITE_FREEZE === 'true' &&
+      !['/api/live', '/api/health', '/api/ready'].includes(pathname)) {
+    return new NextResponse('Temporarily unavailable for maintenance', {
+      status: 503,
+      headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' },
+    });
+  }
+
   if (request.headers.has('next-action')) {
     return new NextResponse('Forbidden', { status: 403 });
   }
@@ -22,7 +31,6 @@ export async function proxy(request: NextRequest) {
 
   const email = await sessionEmail(request.headers.get('cookie'));
   const ip = clientIp(request.headers.get('x-forwarded-for'));
-  const { pathname } = request.nextUrl;
   const isData = /^\/api\/(recipes|menus|mcp)(\/|$)/.test(pathname);
 
   const retryAfter = email
