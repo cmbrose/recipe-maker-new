@@ -1,4 +1,5 @@
 import { getToken } from 'next-auth/jwt';
+import { isSessionCurrent } from './session-policy';
 
 /** Email of the signed-in user, verified from the session cookie, or null. */
 export async function sessionEmail(cookie: string | null | undefined): Promise<string | null> {
@@ -11,7 +12,7 @@ export async function sessionEmail(cookie: string | null | undefined): Promise<s
       secret,
       secureCookie: cookie.includes('__Secure-authjs.session-token'),
     });
-    return token?.email ?? null;
+    return token && isSessionCurrent(token.signedInAt) ? token.email ?? null : null;
   } catch {
     return null;
   }

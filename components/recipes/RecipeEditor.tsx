@@ -403,7 +403,7 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
 
                     {/* Ingredients */}
                     <div className="space-y-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="text-2xl font-bold">Ingredients</h2>
                             <Button
                                 type="button"
@@ -576,7 +576,7 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center justify-between border-t pt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
                         <div>
                             {onDelete && (
                                 <Button

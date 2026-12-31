@@ -38,7 +38,9 @@ function newPolicy(): string {
 
 function setResponsePolicy(response: NextResponse, policy: string): NextResponse {
   response.headers.set('Content-Security-Policy', policy);
-  response.headers.set('Cache-Control', 'private, no-store');
+  if (response.headers.get('Cache-Control') !== 'no-store') {
+    response.headers.set('Cache-Control', 'private, no-store');
+  }
   return response;
 }
 

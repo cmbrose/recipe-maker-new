@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { isEmailAllowed } from "@/lib/services/user-service";
 import { AuthError } from "@/lib/constants/auth";
+import { isSessionCurrent, SESSION_MAX_AGE_SECONDS } from "@/lib/security/session-policy";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -16,18 +17,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: SESSION_MAX_AGE_SECONDS,
     updateAge: 24 * 60 * 60,   // Update session every 24 hours
   },
   callbacks: {
+    async jwt({ token, account }) {
+      if (account) token.signedInAt = Date.now();
+      if (!isSessionCurrent(token.signedInAt)) return null;
+      return token;
+    },
     async signIn({ user, account, profile }) {
-      // Check if user's email is in the allowlist
       if (!user.email) {
         console.warn("⚠️  Sign-in denied: No email provided");
-        // Redirect to error page instead of returning false to avoid verbose error logging
         return `/auth/error?error=${AuthError.CONFIGURATION}`;
       }
-
+      if (
+        account?.provider !== "google" ||
+        profile?.email_verified !== true ||
+        !profile.email ||
+        profile.email.toLowerCase() !== user.email.toLowerCase()
+      ) {
+        console.warn("Sign-in denied: Google email is not verified");
+        return `/auth/error?error=${AuthError.ACCESS_DENIED}`;
+      }
       const allowed = await isEmailAllowed(user.email);
 
       if (!allowed) {

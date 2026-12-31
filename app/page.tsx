@@ -8,7 +8,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { useRecipes } from '@/lib/hooks/useRecipes';
 import { Plus, Link as LinkIcon } from 'lucide-react';
-import type { Recipe } from '@/types/recipe';
 
 export default function Home() {
   // Fetch recent recipes (limit 6, sorted by creation date desc)
@@ -18,13 +17,9 @@ export default function Home() {
   });
 
   return (
-    <div className="container mx-auto px-4 py-8 space-y-12">
-      <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold tracking-tight">Welcome!</h1>
-      </div>
-
+    <div className="space-y-8 sm:space-y-12">
       {/* Quick Actions */}
-      <div className="grid gap-6 md:grid-cols-3 w-full max-w-4xl mx-auto">
+      <div className="grid gap-3 md:grid-cols-3 w-full max-w-4xl mx-auto sm:gap-6">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -70,8 +65,8 @@ export default function Home() {
 
       {/* Recent Recipes */}
       <section className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-semibold">Recent Recipes</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-semibold sm:text-2xl">Recent Recipes</h2>
           <Button asChild variant="ghost">
             <Link href="/recipes">View All</Link>
           </Button>
@@ -100,9 +95,9 @@ export default function Home() {
           </div>
         ) : (
           <Card>
-            <CardContent className="p-8 text-center">
-              <p className="text-muted-foreground mb-4">No recipes yet! Get started by creating or importing your first recipe.</p>
-              <div className="flex gap-4 justify-center">
+            <CardContent className="p-4 text-center sm:p-8">
+              <p className="text-muted-foreground mb-4">No recipes yet.</p>
+              <div className="flex flex-wrap gap-2 justify-center">
                 <AuthButton href="/recipes/new">
                   Create Recipe
                 </AuthButton>
@@ -116,10 +111,10 @@ export default function Home() {
       </section>
 
       {/* Supported Sites */}
-      <section className="bg-muted/30 rounded-lg p-6 max-w-4xl mx-auto">
+      <section className="bg-secondary/50 rounded-2xl p-4 sm:p-6 max-w-4xl mx-auto">
         <h2 className="text-lg font-semibold mb-2">Supported Recipe Sites</h2>
         <p className="text-sm text-muted-foreground mb-4">
-          Import recipes directly from these popular food blogs:
+          Import recipes from these sites:
         </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
           <div>• Budget Bytes</div>

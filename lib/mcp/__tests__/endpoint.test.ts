@@ -6,6 +6,8 @@ import { IDENTITY_CLAIM } from '../auth';
 import { isEmailAllowed } from '@/lib/services/user-service';
 import { createRecipe, getRecipe, markRecipeAsViewed, updateRecipe } from '@/lib/services/recipe-service';
 import type { Recipe } from '@/types/recipe';
+import { rateLimit } from '@/lib/security/rate-limit';
+import { MAX_REQUEST_BODY_BYTES } from '@/lib/security/body-limit';
 
 jest.mock('jose', () => {
   class JOSEError extends Error {}
@@ -16,6 +18,7 @@ jest.mock('jose', () => {
   };
 });
 jest.mock('@/lib/services/user-service', () => ({ isEmailAllowed: jest.fn() }));
+jest.mock('@/lib/security/rate-limit', () => ({ rateLimit: jest.fn(() => 0), USER_REQUESTS_PER_MINUTE: 120 }));
 jest.mock('@/lib/services/recipe-service', () => ({
   listRecipes: jest.fn(),
   getRecipe: jest.fn(),
@@ -55,6 +58,29 @@ beforeEach(() => {
   jest.clearAllMocks();
   allowed.mockResolvedValue(true);
   jwt.mockResolvedValue({ payload, protectedHeader: { alg: 'RS256', typ: 'at+jwt' } });
+  jest.mocked(rateLimit).mockReturnValue(0);
+});
+
+it('limits verified MCP users by identity and rejects oversized streamed bodies', async () => {
+  jest.mocked(rateLimit).mockReturnValueOnce(30);
+  const blocked = await POST(request('Bearer example'));
+  expect(blocked.status).toBe(429);
+  expect(blocked.headers.get('retry-after')).toBe('30');
+  expect(rateLimit).toHaveBeenCalledWith('mcp-user:person@example.com', 120);
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(MAX_REQUEST_BODY_BYTES));
+      controller.enqueue(new Uint8Array(1));
+      controller.close();
+    },
+  });
+  const oversized = await POST(new Request(resource, {
+    method: 'POST',
+    headers: { host: 'recipes.example.com', authorization: 'Bearer example' },
+    body, duplex: 'half',
+  } as RequestInit & { duplex: 'half' }));
+  expect(oversized.status).toBe(413);
+  expect(createRecipe).not.toHaveBeenCalled();
 });
 
 afterAll(() => {
