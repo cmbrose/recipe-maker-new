@@ -11,6 +11,8 @@ async function main() {
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const jwk = { ...await exportJWK(publicKey), kid: 'test-key', alg: 'RS256', use: 'sig' };
   const originalFetch = globalThis.fetch;
+  const originalWarn = console.warn;
+  console.warn = () => {};
   globalThis.fetch = async (input) => {
     assert.equal(String(input), `${issuer}.well-known/jwks.json`);
     return new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'content-type': 'application/json' } });
@@ -47,6 +49,7 @@ async function main() {
     }
   } finally {
     globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
   }
 }
 

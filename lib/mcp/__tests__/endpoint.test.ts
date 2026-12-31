@@ -93,7 +93,7 @@ it('uses strict JWT verification and checks allowlist on each request', async ()
 });
 
 it('logs the failure category without exposing token or identity data', async () => {
-  const log = jest.spyOn(console, 'info').mockImplementation(() => {});
+  const log = jest.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     allowed.mockResolvedValue(false);
     expect((await POST(request('Bearer private-test-token'))).status).toBe(401);

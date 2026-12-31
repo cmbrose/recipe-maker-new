@@ -55,7 +55,7 @@ function invalidToken(): OAuthError {
 }
 
 function rejectToken(reason: string): never {
-  console.info(`MCP access token rejected: ${reason}`);
+  console.warn(`MCP access token rejected: ${reason}`);
   throw invalidToken();
 }
 

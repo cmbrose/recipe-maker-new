@@ -31,7 +31,7 @@ async function handle(request: Request): Promise<Response> {
   const auth = await createMcpAuthGate(config)(request);
   if (auth instanceof Response) {
     if (auth.status === 401 && !/^Bearer\s+\S+$/i.test(request.headers.get('authorization') ?? '')) {
-      console.info('MCP authentication rejected: missing or malformed bearer authorization');
+      console.warn('MCP authentication rejected: missing or malformed bearer authorization');
     }
     return auth;
   }
