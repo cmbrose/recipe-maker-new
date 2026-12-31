@@ -33,12 +33,14 @@ Mongo backup retains both excluded legacy menus. Backups may contain data
 affected by the historical compromise.
 
 `scripts/restore-nosql-backup.js` defaults to that fixed drill database and
-refuses a nonempty target. It also accepts a separately provisioned empty
+refuses any target whose existing documents differ from the selected backup.
+It also accepts a separately provisioned
 `recipe-maker-restore-<unique lowercase alphanumeric suffix of 6-32 characters>`
 database via `NOSQL_RESTORE_DATABASE`, including for future cutover backups.
 It requires a CLI identity with scoped NoSQL write and Blob read permissions.
-It never overwrites existing records. The existing drill is already populated,
-so a new target requires separate approval and provisioning:
+It never overwrites existing records; a partial restore can be resumed only
+when the existing records match exactly. The existing drill is already populated,
+so restoring a different backup requires a new target:
 
 ```bash
 BACKUP_PREFIX='<verified-nosql-backup-prefix>' node scripts/restore-nosql-backup.js --apply
@@ -56,9 +58,10 @@ BACKUP_PREFIX='<verified-nosql-backup-prefix>' node scripts/restore-nosql-backup
    consistent cutover source while writes are stopped.
 3. Use `BACKUP_PREFIX=<fresh-prefix> NOSQL_TARGET_DATABASE=<new-database> node
    scripts/import-nosql-backup.js --apply`. The importer checks checksums and
-   the two approved duplicate menu exclusions, refuses any nonempty target,
-   verifies each inserted document, and stops on unsupported BSON. It does not
-   update an existing copy or clean up a partial import.
+   the two approved duplicate menu exclusions, verifies each inserted document,
+   and stops on unsupported BSON. A partial import can be resumed only if every
+   existing document exactly matches the new source; unexpected or changed
+   documents cause it to stop. It never updates or cleans up an existing copy.
 4. Independently compare every source document, IDs, field types and references
    with the new database. Reconfigure the NoSQL backup job to the new database,
    run and verify a fresh backup and restore plan. Keep Mongo and its backup

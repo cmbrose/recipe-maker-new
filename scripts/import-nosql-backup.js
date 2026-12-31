@@ -89,6 +89,47 @@ function prepareRecords(collections) {
   return records;
 }
 
+function withoutSystemFields(document) {
+  return Object.fromEntries(Object.entries(document).filter(([key]) => !systemFields.has(key)));
+}
+
+function pendingRecords(expected, existing) {
+  const source = new Map(expected.map(doc => [doc.id, doc]));
+  const seen = new Set();
+  for (const raw of existing) {
+    const doc = withoutSystemFields(raw);
+    if (seen.has(doc.id) || !source.has(doc.id) || !isDeepStrictEqual(doc, source.get(doc.id))) {
+      throw new Error('Target contains unexpected or changed documents');
+    }
+    seen.add(doc.id);
+  }
+  return expected.filter(doc => !seen.has(doc.id));
+}
+
+function transient(error) {
+  return [408, 429, 500, 502, 503, 504, 'ETIMEDOUT', 'ECONNRESET', 'EPIPE'].includes(error?.code);
+}
+
+async function insertVerified(container, doc) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      try {
+        await container.items.create(doc);
+      } catch (error) {
+        if (error?.code !== 409) throw error;
+      }
+      const { resource } = await container.item(doc.id, doc.id).read();
+      if (!resource || !isDeepStrictEqual(withoutSystemFields(resource), doc)) {
+        throw new Error('NoSQL readback mismatch');
+      }
+      return;
+    } catch (error) {
+      if (!transient(error) || attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
+  }
+}
+
 async function main() {
   if (process.argv.length !== 3 || process.argv[2] !== '--apply') throw new Error('Explicit --apply required');
   const prefix = process.env.BACKUP_PREFIX || '';
@@ -117,27 +158,28 @@ async function main() {
   const records = prepareRecords(collections);
   const client = new CosmosClient({ endpoint: 'https://recipe-maker-nosql-prod.documents.azure.com:443/', aadCredentials: new AzureCliCredential() });
   const db = client.database(target);
+  const pending = {};
   for (const name of names) {
-    const result = await db.container(name).items.query('SELECT VALUE COUNT(1) FROM c').fetchAll();
-    if (result.resources[0] !== 0) throw new Error('Target is not empty');
+    const result = await db.container(name).items.query('SELECT * FROM c').fetchAll();
+    pending[name] = pendingRecords(records[name], result.resources);
   }
   for (const name of names) {
-    for (const doc of records[name]) {
-      await db.container(name).items.create(doc);
-      const { resource } = await db.container(name).item(doc.id, doc.id).read();
-      if (!resource) throw new Error('NoSQL readback missing');
-      for (const key of systemFields) delete resource[key];
-      if (!isDeepStrictEqual(resource, doc)) throw new Error('NoSQL readback mismatch');
+    for (const doc of pending[name]) {
+      await insertVerified(db.container(name), doc);
     }
+    const { resources } = await db.container(name).items.query('SELECT * FROM c').fetchAll();
+    if (pendingRecords(records[name], resources).length) throw new Error('NoSQL final comparison missing documents');
     process.stdout.write(`${name}: imported and verified ${records[name].length} into ${target}\n`);
   }
 }
 
 if (require.main === module) {
-  main().catch(() => {
-    console.error('NoSQL import failed; sensitive details suppressed. Inspect target before retrying.');
+  main().catch(error => {
+    const code = error && (typeof error.code === 'number' || ['ETIMEDOUT', 'ECONNRESET', 'EPIPE'].includes(error.code))
+      ? ` (code ${error.code})` : '';
+    console.error(`NoSQL import failed${code}; sensitive details suppressed. Inspect target before retrying.`);
     process.exitCode = 1;
   });
 }
 
-module.exports = { convertValue, prepareRecords };
+module.exports = { convertValue, prepareRecords, pendingRecords, insertVerified };

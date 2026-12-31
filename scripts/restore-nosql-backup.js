@@ -2,16 +2,15 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { execFileSync } = require('node:child_process');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { isDeepStrictEqual } = require('node:util');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { CosmosClient } = require('@azure/cosmos');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { AzureCliCredential } = require('@azure/identity');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { checksum } = require('./backup-nosql');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { insertVerified, pendingRecords } = require('./import-nosql-backup');
 
 const names = ['Recipe', 'Menu', 'AllowedUser'];
-const system = ['_rid', '_self', '_etag', '_attachments', '_ts'];
 
 function verifyBackup(content, expected) {
   if (!expected || checksum(content) !== expected.sha256) throw new Error('Backup checksum mismatch');
@@ -51,20 +50,15 @@ async function main() {
   for (const name of names) records[name] = verifyBackup(await download(`${name}.json`), manifest.collections?.[name]);
   const client = new CosmosClient({ endpoint: 'https://recipe-maker-nosql-prod.documents.azure.com:443/', aadCredentials: new AzureCliCredential() });
   const db = client.database(target);
+  const pending = {};
   for (const name of names) {
-    const result = await db.container(name).items.query('SELECT VALUE COUNT(1) FROM c').fetchAll();
-    if (result.resources[0] !== 0) throw new Error('Restore target is not empty');
+    const result = await db.container(name).items.query('SELECT * FROM c').fetchAll();
+    pending[name] = pendingRecords(records[name], result.resources);
   }
   for (const name of names) {
-    for (const doc of records[name]) {
-      await db.container(name).items.create(doc);
-      const { resource } = await db.container(name).item(doc.id, doc.id).read();
-      if (!resource) throw new Error('Restored document missing');
-      for (const key of system) delete resource[key];
-      if (!isDeepStrictEqual(resource, doc)) throw new Error('Restored document mismatch');
-    }
-    const result = await db.container(name).items.query('SELECT VALUE COUNT(1) FROM c').fetchAll();
-    if (result.resources[0] !== records[name].length) throw new Error('Restore count mismatch');
+    for (const doc of pending[name]) await insertVerified(db.container(name), doc);
+    const result = await db.container(name).items.query('SELECT * FROM c').fetchAll();
+    if (pendingRecords(records[name], result.resources).length) throw new Error('Restored document missing');
     process.stdout.write(`${name}: restored and compared ${records[name].length} documents\n`);
   }
 }
