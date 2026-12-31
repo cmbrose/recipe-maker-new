@@ -82,8 +82,9 @@ estimating storage costs.
 
 ## SQL backup and restore
 
-The SQL logical backup is separate from, and does not replace, the running
-Cosmos backup. The private `sql-production-backups` container shares the
+The SQL logical backup covers the current production application's SQL data.
+It is separate from, and does not replace, the running Cosmos backup. The
+private `sql-production-backups` container shares the
 storage account protections described above. Backups are retained indefinitely
 unless explicitly cleaned up; they are not immutable.
 
@@ -99,8 +100,9 @@ The first manually verified SQL backup, `2026-12-31T14-56-22-774Z`, contains
 410 recipes, two menus and five allowlisted users. It was restored into a new,
 empty free-tier database; every restored document was compared with staging and
 application reads were exercised. The approved temporary database was then
-deleted. This verifies recovery of the static SQL staging data, not a future
-cutover or the cleanliness of the historical data.
+deleted. This verifies recovery of the static SQL staging data, not the
+cleanliness of the historical data. A post-cutover SQL backup also succeeded
+and was compared against live SQL; repeat restore drills for live backups.
 
 `Dockerfile.backup-sql` runs `scripts/backup-sql.js`. Its dedicated managed
 identity needs SQL CONNECT and SELECT on the `app` schema, plus scoped read

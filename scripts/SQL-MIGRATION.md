@@ -1,8 +1,8 @@
-# Azure SQL migration staging
+# Azure SQL migration and operations
 
-The app still uses Cosmos DB. No application cutover has been performed.
-`recipe-maker` on `recipemaker-sql-central` is an isolated Azure SQL Database
-using the free allowance with paid overages enabled. The logical server uses
+The production app switched from Cosmos DB to Azure SQL on 2026-12-31.
+`recipe-maker` on `recipemaker-sql-central` uses the free allowance with paid
+overages enabled. The logical server uses
 Microsoft Entra-only authentication and TLS; the `migration-client` firewall
 rule allows the current migration client. Review and remove or update that rule
 when it is no longer needed. The database currently reports a 60-minute
@@ -17,10 +17,10 @@ customer-managed virtual network. The SQL server currently permits only the
 migration client's IP address and the owner-approved "Allow Azure services"
 rule. This rule permits network access from Azure services outside this
 subscription; SQL authentication still applies. A read-only probe in the app
-replica obtained a managed-identity token for SQL and opened a TCP connection
-to SQL port 1433. An actual SQL login from the app remains unverified. The
-separate SQL backup job has successfully connected and read the staging
-tables. As of the staging review, Azure reported
+replica obtained a managed-identity token for SQL, connected on port 1433,
+logged in to SQL, and read the application tables. The separate SQL backup
+job has also successfully connected and read the tables. As of the staging
+review, Azure reported
 321 possible app outbound IP addresses; these can change, and permitting each
 individually would exceed SQL's 256 server-level firewall-rule limit.
 
@@ -42,7 +42,8 @@ and [Private Link pricing](https://azure.microsoft.com/en-us/pricing/details/pri
 
 ## Snapshot import
 
-`import-sql-snapshot.js` reads a completed Cosmos backup from the private Blob
+The original staging import used `import-sql-snapshot.js` to read a completed
+Cosmos backup from the private Blob
 container using the signed-in Azure CLI identity, verifies its manifest and
 checksums, and imports into an **empty** SQL database. It authenticates to SQL
 with a short-lived Entra token; neither token is printed or stored. The target
@@ -80,13 +81,13 @@ application behavior.
 
 ## Application table staging
 
-The `app.Recipe`, `app.Menu` and `app.AllowedUser` tables have been populated
+The `app.Recipe`, `app.Menu` and `app.AllowedUser` tables were populated
 from the original snapshot, with 410, two and five records respectively.
 They retain the full original canonical EJSON document, including nested
 values and BSON representations, alongside the 24-character ObjectId.
-Each menu reference was checked against the staged recipe IDs. The app uses
-MongoDB by default, and this copy is static; changes to Cosmos since the
-backup are not included. The app identity can read and write these tables.
+Each menu reference was checked against the staged recipe IDs. These tables
+are now live and can change; the original snapshot tables remain static.
+The app identity can read and write the application tables.
 
 The guarded one-time preparation script checks the backup manifest and full
 snapshot contents, validates IDs, expected document fields and references,
@@ -105,8 +106,8 @@ separately reviewed procedure and an approved write freeze, not this script.
 The application has a feature-gated SQL adapter for recipes, menus and the
 allowlist. It uses managed identity by default, limits idle pool connections,
 preserves unmodified EJSON fields, and locks records during read-modify-write.
-It is not enabled in the deployment. For isolated rehearsal with an authorized
-developer identity, set `DATA_BACKEND=sql`, `SQL_SERVER`,
+It is enabled in the production deployment. For isolated rehearsal with an
+authorized developer identity, set `DATA_BACKEND=sql`, `SQL_SERVER`,
 `SQL_DATABASE`, and `SQL_IDENTITY_MODE=developer`; the normal app identity
 uses `SQL_IDENTITY_MODE=managed`. Do not point rehearsal writes at an active
 database. The existing seed script refuses to run in SQL mode rather than
@@ -120,15 +121,12 @@ only status. The deployment workflow calls `/api/ready`, so SQL deployment
 verification fails unless the database check succeeds. In Mongo mode all
 three paths still ping MongoDB.
 
-Before any SQL deployment, provision the same strong, randomly generated
-base64url token (at least 32 bytes of entropy, 43-128 characters) as the
-application secret-backed environment variable `SQL_HEALTH_PROBE_TOKEN` and
-the GitHub Actions secret of the same name. Never use the application auth
-secret, expose the token in logs, or send it to untrusted hosts. Protect and
-rotate both copies together. The deployment workflow currently replaces the
-application environment with Mongo settings; a separately reviewed cutover
-must preserve the SQL settings and probe secret, then verify SQL authentication
-and readiness explicitly.
+SQL deployments use a dedicated strong, randomly generated base64url token
+(at least 32 bytes of entropy, 43-128 characters) in the GitHub Actions secret
+`SQL_HEALTH_PROBE_TOKEN`. The workflow copies it to the application
+secret-backed environment variable of the same name. Never use the application
+auth secret, expose the token in logs, or send it to untrusted hosts. Protect
+and rotate both copies together and verify SQL readiness after deployment.
 
 ## Cutover preparation and verification
 
@@ -136,9 +134,15 @@ The deployment workflow can select the backend using the repository variable
 `PRODUCTION_DATA_BACKEND`. An unset value or `mongo` deploys MongoDB; `sql`
 deploys the SQL configuration and copies the GitHub Actions
 `SQL_HEALTH_PROBE_TOKEN` secret into the app's `sql-health-probe` secret.
-Other values and a missing or invalid SQL token fail before deployment. Merely
-merging this change with the variable unset does **not** perform the cutover.
-Do not set or change this variable casually: every later deployment uses it.
+Other values and a missing or invalid SQL token fail before deployment. The
+variable is currently `sql`. Do not set or change it casually: every later
+deployment uses it, and reverting to Mongo can discard subsequent SQL writes.
+
+The initial cutover stopped the app, verified a fresh Cosmos backup and
+compared every retained document against SQL before switching. Both backup
+jobs succeeded afterward, and the post-cutover SQL backup was compared with
+live SQL. Application reads and readiness were checked; an actual signed-in
+OAuth browser session and backup alert delivery were not verified.
 
 The following is a cutover checklist, not evidence that the cutover has
 occurred:
@@ -179,16 +183,12 @@ occurred:
    procedure. There is currently no automated SQL-to-Cosmos reconciliation;
    do not silently discard SQL writes. Retain Cosmos and both backup sets.
 
-## Before cutover
+## Ongoing requirements
 
-- Review and exercise the SQL adapter end-to-end, including production
-  managed-identity login, recipe search and ordering parity, maintenance
-  scripts, access controls, health checks, and concurrency.
 - Verify continued independent SQL backups and alert delivery, and retain at
-  least 90 days of recoverability. The staged-data backup has been restored
-  and compared; Azure SQL free-tier point-in-time recovery is not a substitute.
-- Reconcile against a fresh, verified Cosmos export. The current SQL snapshot is
-  static and does not receive later writes.
-- Obtain separate owner approval for a write freeze, deployment and cutover.
-  Plan reconciliation of SQL writes if rolling back to Cosmos; do not delete the
-  Cosmos account or evidence without separate approval.
+  least 90 days of recoverability. Azure SQL free-tier point-in-time recovery
+  is not a substitute.
+- Verify the actual signed-in OAuth path and monitor application behavior.
+- Develop and test SQL-to-Cosmos reconciliation before any rollback that might
+  discard SQL writes. Do not delete the Cosmos account or evidence without
+  separate owner approval.
