@@ -125,11 +125,21 @@ jobs:
             az rest --method post --url "https://management.azure.com$ID/start?api-version=2024-03-01"
           fi
 
-      - name: Test health endpoint
+      - name: Test database readiness
+        env:
+          SQL_HEALTH_PROBE_TOKEN: ${{ secrets.SQL_HEALTH_PROBE_TOKEN }}
         run: |
           FQDN=$(az containerapp show \
             --name ${{ env.APP_NAME }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --query "properties.configuration.ingress.fqdn" \
             --output tsv)
-          curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "https://$FQDN/api/health"
+          if [ -n "$SQL_HEALTH_PROBE_TOKEN" ]; then
+            case "$SQL_HEALTH_PROBE_TOKEN" in
+              *[!A-Za-z0-9_-]*) echo "Invalid SQL readiness token format" >&2; exit 1 ;;
+            esac
+            printf 'header = \"Authorization: Bearer %s\"\n' "$SQL_HEALTH_PROBE_TOKEN" | \
+              curl --config - --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "https://$FQDN/api/ready"
+          else
+            curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 30 "https://$FQDN/api/ready"
+          fi

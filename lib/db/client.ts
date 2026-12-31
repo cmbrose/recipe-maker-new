@@ -2,6 +2,7 @@
 // Prevents multiple instances in development (hot reload)
 
 import { MongoClient, Db, Collection, ObjectId } from 'mongodb';
+import { requireMongoConnectionString } from './connection-string';
 import type { Recipe as RecipeType } from '@/types/recipe';
 import type { Menu as MenuType } from '@/types/menu';
 import type { AllowedUser } from '@/types/user';
@@ -27,10 +28,7 @@ const globalForMongo = globalThis as unknown as {
 // Connect on first use so that builds don't need a connection string
 function getClient(): Promise<MongoClient> {
   if (!globalForMongo.clientPromise) {
-    const uri = process.env.COSMOS_DB_CONNECTION_STRING;
-    if (!uri) {
-      throw new Error('COSMOS_DB_CONNECTION_STRING environment variable is not set');
-    }
+    const uri = requireMongoConnectionString(process.env.COSMOS_DB_CONNECTION_STRING);
     globalForMongo.clientPromise = new MongoClient(uri).connect();
   }
   return globalForMongo.clientPromise;

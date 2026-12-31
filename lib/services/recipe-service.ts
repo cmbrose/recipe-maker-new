@@ -1,5 +1,6 @@
 // Recipe service - MongoDB version for Cosmos DB
 import { getRecipesCollection, ObjectId } from '@/lib/db/mongo';
+import { isSqlBackend } from '@/lib/db/backend';
 import type { Recipe, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult, SourceKind } from '@/types/recipe';
 import type { WithId, Document } from 'mongodb';
 
@@ -47,6 +48,7 @@ function toRecipe(doc: WithId<Document>): Recipe {
  * List recipes with filtering, sorting, and pagination
  */
 export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeListResult> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).listRecipes(filters);
   const {
     search,
     tags,
@@ -133,6 +135,7 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeLi
  * Get a single recipe by ID
  */
 export async function getRecipe(id: string): Promise<Recipe | null> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).getRecipe(id);
   const collection = await getRecipesCollection();
   const doc = await collection.findOne({ _id: new ObjectId(id) });
   return doc ? toRecipe(doc as WithId<Document>) : null;
@@ -142,6 +145,7 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
  * Get multiple recipes by IDs
  */
 export async function getRecipesByIds(ids: string[]): Promise<Recipe[]> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).getRecipesByIds(ids);
   const collection = await getRecipesCollection();
   const objectIds = ids.map((id) => new ObjectId(id));
   const docs = await collection.find({ _id: { $in: objectIds } }).toArray();
@@ -152,6 +156,7 @@ export async function getRecipesByIds(ids: string[]): Promise<Recipe[]> {
  * Get a recipe by source URL
  */
 export async function getRecipeByUrl(url: string): Promise<Recipe | null> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).getRecipeByUrl(url);
   const collection = await getRecipesCollection();
   const doc = await collection.findOne({ source: url });
   return doc ? toRecipe(doc as WithId<Document>) : null;
@@ -161,6 +166,7 @@ export async function getRecipeByUrl(url: string): Promise<Recipe | null> {
  * Create a new recipe
  */
 export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).createRecipe(input);
   const collection = await getRecipesCollection();
   const now = new Date();
   const doc: Omit<RecipeDoc, '_id'> = {
@@ -190,6 +196,7 @@ export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
  * Update an existing recipe
  */
 export async function updateRecipe(input: UpdateRecipeInput): Promise<Recipe> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).updateRecipe(input);
   const { id, ...data } = input;
   const collection = await getRecipesCollection();
   const update: any = { ...data, updatedAt: new Date() };
@@ -205,6 +212,7 @@ export async function updateRecipe(input: UpdateRecipeInput): Promise<Recipe> {
  * Update the last viewed timestamp for a recipe
  */
 export async function markRecipeAsViewed(id: string): Promise<void> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).markRecipeAsViewed(id);
   const collection = await getRecipesCollection();
   await collection.updateOne({ _id: new ObjectId(id) }, { $set: { lastViewed: new Date() } });
 }
@@ -213,6 +221,7 @@ export async function markRecipeAsViewed(id: string): Promise<void> {
  * Delete a recipe
  */
 export async function deleteRecipe(id: string): Promise<void> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).deleteRecipe(id);
   const collection = await getRecipesCollection();
   await collection.deleteOne({ _id: new ObjectId(id) });
 }
@@ -221,6 +230,7 @@ export async function deleteRecipe(id: string): Promise<void> {
  * Get all unique tags across all recipes (for autocomplete)
  */
 export async function getAllTags(): Promise<string[]> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).getAllTags();
   const collection = await getRecipesCollection();
   const docs = await collection.find({}, { projection: { tags: 1 } }).toArray();
   const allTags = docs.flatMap((r) => (r.tags ? r.tags : []));
@@ -275,6 +285,7 @@ export function parseSearchQuery(query: string): { search?: string; tags: string
  * Get recently viewed recipes
  */
 export async function getRecentlyViewedRecipes(limit = 10): Promise<Recipe[]> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).getRecentlyViewedRecipes(limit);
   const collection = await getRecipesCollection();
   const docs = await collection.find({ lastViewed: { $ne: null } }).sort({ lastViewed: -1 }).limit(limit).toArray();
   return docs.map((doc) => toRecipe(doc as WithId<Document>));
@@ -284,6 +295,7 @@ export async function getRecentlyViewedRecipes(limit = 10): Promise<Recipe[]> {
  * Get recently created recipes
  */
 export async function getRecentlyCreatedRecipes(limit = 10): Promise<Recipe[]> {
+  if (isSqlBackend()) return (await import('./sql-recipe-service')).getRecentlyCreatedRecipes(limit);
   const collection = await getRecipesCollection();
   const docs = await collection.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
   return docs.map((doc) => toRecipe(doc as WithId<Document>));
