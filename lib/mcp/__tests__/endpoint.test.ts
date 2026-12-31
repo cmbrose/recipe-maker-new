@@ -92,6 +92,19 @@ it('uses strict JWT verification and checks allowlist on each request', async ()
   expect(allowed).toHaveBeenCalledTimes(2);
 });
 
+it('logs the failure category without exposing token or identity data', async () => {
+  const log = jest.spyOn(console, 'info').mockImplementation(() => {});
+  try {
+    allowed.mockResolvedValue(false);
+    expect((await POST(request('Bearer private-test-token'))).status).toBe(401);
+    expect(log).toHaveBeenCalledWith('MCP access token rejected: allowlist');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private-test-token');
+    expect(JSON.stringify(log.mock.calls)).not.toContain(payload[IDENTITY_CLAIM].email);
+  } finally {
+    log.mockRestore();
+  }
+});
+
 it.each([
   ['wrong token type', { ...payload }, 'JWT'],
   ['non-Google user', { ...payload, sub: 'auth0|123' }, 'at+jwt'],

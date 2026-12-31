@@ -39,6 +39,7 @@ export function getMcpAuthConfig(): McpAuthConfig {
 }
 
 const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+const loggedClaims = new Set(['iss', 'aud', 'iat', 'exp', 'sub', 'client_id', 'jti']);
 
 function getKeys(issuer: string) {
   let keys = keySets.get(issuer);
@@ -51,6 +52,11 @@ function getKeys(issuer: string) {
 
 function invalidToken(): OAuthError {
   return new OAuthError(OAuthErrorCode.InvalidToken, 'Invalid access token');
+}
+
+function rejectToken(reason: string): never {
+  console.info(`MCP access token rejected: ${reason}`);
+  throw invalidToken();
 }
 
 export function createMcpVerifier(config: McpAuthConfig, allowedEmail = isEmailAllowed): OAuthTokenVerifier {
@@ -66,7 +72,10 @@ export function createMcpVerifier(config: McpAuthConfig, allowedEmail = isEmailA
         });
       } catch (error) {
         if (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout)) {
-          throw invalidToken();
+          const claim = 'claim' in error && typeof error.claim === 'string' && loggedClaims.has(error.claim)
+            ? ` (${error.claim})`
+            : '';
+          rejectToken(`signature or standard claims${claim}`);
         }
         console.error('MCP token verification unavailable:', error);
         throw error;
@@ -74,18 +83,14 @@ export function createMcpVerifier(config: McpAuthConfig, allowedEmail = isEmailA
 
       const { payload, protectedHeader } = verified;
       const identity = identitySchema.safeParse(payload[IDENTITY_CLAIM]);
-      if (
-        protectedHeader.typ !== 'at+jwt' ||
-        typeof payload.sub !== 'string' || !payload.sub.startsWith('google-oauth2|') ||
-        typeof payload.client_id !== 'string' || !payload.client_id ||
-        typeof payload.jti !== 'string' || !payload.jti ||
-        typeof payload.exp !== 'number' ||
-        !identity.success
-      ) {
-        throw invalidToken();
-      }
+      if (protectedHeader.typ !== 'at+jwt') rejectToken('token type');
+      if (typeof payload.sub !== 'string' || !payload.sub.startsWith('google-oauth2|')) rejectToken('subject');
+      if (typeof payload.client_id !== 'string' || !payload.client_id) rejectToken('client identifier');
+      if (typeof payload.jti !== 'string' || !payload.jti) rejectToken('token identifier');
+      if (typeof payload.exp !== 'number') rejectToken('expiration');
+      if (!identity.success) rejectToken('verified Google identity');
       if (!await allowedEmail(identity.data.email)) {
-        throw invalidToken();
+        rejectToken('allowlist');
       }
       return {
         token,
