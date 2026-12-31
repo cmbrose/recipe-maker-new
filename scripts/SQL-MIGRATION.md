@@ -16,8 +16,10 @@ The current Container Apps environment uses the default Azure network, not a
 customer-managed virtual network. The SQL server currently permits only the
 migration client's IP address and the owner-approved "Allow Azure services"
 rule. This rule permits network access from Azure services outside this
-subscription; SQL authentication still applies. The app and scheduled backup
-job have not yet been connectivity-tested against SQL. As of the staging review, Azure reported
+subscription; SQL authentication still applies. A read-only probe in the app
+replica obtained a managed-identity token for SQL and opened a TCP connection
+to SQL port 1433. An actual SQL login from the app and connectivity from a
+future SQL backup job remain unverified. As of the staging review, Azure reported
 321 possible app outbound IP addresses; these can change, and permitting each
 individually would exceed SQL's 256 server-level firewall-rule limit.
 
