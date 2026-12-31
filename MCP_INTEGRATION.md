@@ -166,7 +166,7 @@ test client needs an explicit grant for that API.
 
 The existing MCP staging app and `recipe-maker-cosmos-dev` use the Mongo API;
 they are not compatible with this NoSQL adapter until separately reprovisioned.
-Do not point this adapter at the production NoSQL staging copy for testing.
+Do not point staging or development at the production NoSQL database.
 
 After deployment, check the staging metadata and unauthenticated challenge
 using the URLs below with `STAGING_ORIGIN` set to the staging HTTPS origin:

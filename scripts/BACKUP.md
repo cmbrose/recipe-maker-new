@@ -1,36 +1,37 @@
 # Backup and migration operations
 
-Production currently uses the Mongo API. The new keyless NoSQL account is
-**staging only** until a separately approved cutover. The existing Mongo
-backup job and its private `cosmos-production-backups` container remain in
-operation. Legacy Mongo and SQL backup/restore tooling is preserved in Git
-history at commit `50069e2`; do not delete those accounts or their backups.
+Production uses Cosmos DB for NoSQL in database
+`recipe-maker-cutover-live20261231`. The former Mongo database is stale and
+must not be treated as a current rollback target. Its backup job and private
+`cosmos-production-backups` container remain in operation. Legacy Mongo and
+SQL backup/restore tooling is preserved in Git history at commit `50069e2`;
+do not delete those accounts or their backups.
 
 The new `recipe-maker-nosql-prod` account is serverless, uses Entra-only
 authentication, TLS 1.2, continuous seven-day backup and a reversible
 CanNotDelete lock. The lock does not prevent document deletion. The application
-identity has data contributor on `/dbs/recipe-maker`; the existing dedicated
-backup identity has data reader on that database and blob read/write (not
+identity has data contributor on `/dbs/recipe-maker-cutover-live20261231`; the
+existing dedicated backup identity has data reader there and blob read/write (not
 delete) on `nosql-production-backups`. The storage account has versioning and
 90-day blob and container soft delete, but no immutability or expiration.
 The authenticated storage endpoint is public, not a private endpoint.
-The production app's managed identity was verified with a read-only request to
-the staging database; production itself still uses Mongo.
+The production app's managed identity was verified against all three live
+containers.
 
 The separate `recipe-maker-nosql-backup` job runs daily at 09:30 UTC and has
 failure and missed-run alerts. It writes canonical sorted JSON, checksums and
 counts, reads blobs back, compares the source again, and writes the manifest
 last. It is not an atomic multi-container snapshot. Alert notification
-delivery has not been tested. The job currently backs up the **static staging
-database**, not live Mongo. The Mongo backup must continue until a separately
-reviewed cutover and recovery plan.
+delivery has not been tested. The job targets the live NoSQL database. The
+Mongo backup remains active independently; its source is no longer live.
 
-The first NoSQL backup `2026-12-31T19-27-29-080Z` was restored into the
-separate `recipe-maker-restore-drill` database and every document was read back
-and compared: 410 recipes, two menus and five allowlisted users. This isolated
-database remains in place; do not delete it without approval. The existing
-Mongo backup retains both excluded legacy menus. Backups may contain data
-affected by the historical compromise.
+The frozen cutover backup `2026-12-31T21-38-37-558Z` was restored into the
+separate `recipe-maker-restore-prod20261231` database and every document was
+read back and compared: 410 recipes, two menus and five allowlisted users.
+The post-reopen backup `2026-12-31T21-51-12-654Z` was independently downloaded
+and verified by checksum and count. The restore databases remain in place; do
+not delete them without approval. Mongo backups retain the two excluded legacy
+menus. Backups may contain data affected by the historical compromise.
 
 `scripts/restore-nosql-backup.js` defaults to that fixed drill database and
 refuses any target whose existing documents differ from the selected backup.
@@ -46,7 +47,10 @@ so restoring a different backup requires a new target:
 BACKUP_PREFIX='<verified-nosql-backup-prefix>' node scripts/restore-nosql-backup.js --apply
 ```
 
-## Before a separately approved cutover
+## Historical Mongo-to-NoSQL cutover procedure
+
+The following describes the completed cutover and is not an ongoing sync.
+Any future migration requires a separately approved plan and fresh data.
 
 1. Prepare a new empty database named `recipe-maker-cutover-<unique lowercase
    alphanumeric suffix of 6-32 characters>` with three `/id` containers.
