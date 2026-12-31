@@ -16,7 +16,7 @@ import {
   validationErrorResponse,
   withErrorHandling,
 } from '@/lib/utils/api-response';
-import { requireAuth } from '@/lib/utils/auth';
+import { getSession, requireAuth } from '@/lib/utils/auth';
 
 interface RouteParams {
   params: Promise<{
@@ -26,7 +26,7 @@ interface RouteParams {
 
 /**
  * GET /api/recipes/[id]
- * Get a single recipe by ID and mark it as viewed
+ * Get a single recipe by ID; marks it as viewed for signed-in users
  */
 export const GET = withErrorHandling(
   async (request: NextRequest, { params }: RouteParams) => {
@@ -37,8 +37,10 @@ export const GET = withErrorHandling(
       return notFoundResponse('Recipe', id);
     }
 
-    // Mark as viewed (async, don't wait)
-    markRecipeAsViewed(id).catch(console.error);
+    // Only signed-in views count, so bots don't skew "recently viewed" (async, don't wait)
+    if (await getSession()) {
+      markRecipeAsViewed(id).catch(console.error);
+    }
 
     return successResponse(recipe);
   }

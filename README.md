@@ -23,7 +23,7 @@ A modern recipe organization and meal planning application built with TypeScript
 - **UI Components**: shadcn/ui - planned
 
 ### Backend
-- **Runtime**: Node.js 24+
+- **Runtime**: Node.js 26+
 - **API**: Next.js API Routes
 - **ORM**: Prisma 6
 - **Validation**: Zod 4
@@ -59,7 +59,7 @@ recipe-maker/
 
 ### Prerequisites
 
-- Node.js 24+ and pnpm
+- Node.js 26+ and pnpm
 - MongoDB (local) OR Azure Cosmos DB account
 
 ### Installation
@@ -200,6 +200,13 @@ The app will be able to automatically scrape recipes from:
 - Sally's Baking Addiction
 - King Arthur Baking
 - Minimalist Baker
+
+## Security and logging
+
+- Anonymous clients are rate limited per IP (`proxy.ts`); signed-in users are not.
+- Crawlers are refused, `robots.txt` disallows everything and responses are marked `noindex`.
+- Each request is logged as a JSON line. In Log Analytics:
+  `ContainerAppConsoleLogs_CL | extend r = parse_json(Log_s) | where r.type == "request"`
 
 ## API Endpoints (Planned)
 

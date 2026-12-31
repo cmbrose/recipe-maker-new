@@ -6,6 +6,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # Majors are upgraded deliberately (e.g. MongoDB depends on the Cosmos server version).
+    # Security updates are not affected by this.
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
     groups:
       minor-and-patch:
         update-types: [minor, patch]

@@ -7,6 +7,7 @@ import {
   errorResponse,
   withErrorHandling,
 } from '@/lib/utils/api-response';
+import { intParam } from '@/lib/utils/validation';
 
 /**
  * GET /api/recipes/search?q=tag:dinner chicken
@@ -26,8 +27,8 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   }
 
   // Parse pagination
-  const page = parseInt(searchParams.get('page') || '1', 10);
-  const limit = parseInt(searchParams.get('limit') || '20', 10);
+  const page = intParam(searchParams.get('page'), 1, 10_000);
+  const limit = intParam(searchParams.get('limit'), 20, 100);
   const sort = searchParams.get('sort') || 'created-desc';
 
   // Search recipes

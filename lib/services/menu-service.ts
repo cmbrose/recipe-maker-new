@@ -27,7 +27,9 @@ function toMenu(doc: WithId<Document>): Menu {
  */
 export async function listMenus(): Promise<Menu[]> {
   const collection = await getMenusCollection();
-  const docs = await collection.find({}).sort({ createdAt: -1 }).toArray();
+  // Sorted in memory: Cosmos DB rejects sorting on unindexed fields
+  const docs = await collection.find({}).toArray();
+  docs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   return docs.map(toMenu);
 }
 
