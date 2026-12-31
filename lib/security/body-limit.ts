@@ -6,8 +6,6 @@ export class RequestBodyTooLargeError extends Error {
   }
 }
 
-export class InvalidJsonBodyError extends Error {}
-
 /** Read the stream rather than trusting Content-Length, which may be absent or incorrect. */
 export async function assertBodySize(request: Request): Promise<void> {
   const length = request.headers.get('content-length');
@@ -30,17 +28,6 @@ export async function assertBodySize(request: Request): Promise<void> {
     }
   } finally {
     reader.releaseLock();
-  }
-}
-
-export async function readJsonBody(request: Request): Promise<unknown> {
-  await assertBodySize(request.clone());
-  const text = await request.text();
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) throw new InvalidJsonBodyError('Request body must be valid JSON');
-    throw error;
   }
 }
 

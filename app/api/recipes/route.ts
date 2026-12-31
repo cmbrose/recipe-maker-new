@@ -10,7 +10,7 @@ import {
   withErrorHandling,
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
-import { readJsonBody } from '@/lib/security/body-limit';
+import { readJsonBody } from '@/lib/utils/api-request';
 
 /**
  * GET /api/recipes

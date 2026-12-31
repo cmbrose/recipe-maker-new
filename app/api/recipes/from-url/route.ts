@@ -12,7 +12,7 @@ import {
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
 import { UnsupportedSiteError, ParsingError, ScraperError } from '@/types/scraper';
-import { readJsonBody } from '@/lib/security/body-limit';
+import { readJsonBody } from '@/lib/utils/api-request';
 import { z } from 'zod';
 
 /**

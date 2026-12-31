@@ -2,7 +2,8 @@
 
 import { NextResponse } from 'next/server';
 import { z, core } from 'zod';
-import { InvalidJsonBodyError, RequestBodyTooLargeError } from '@/lib/security/body-limit';
+import { RequestBodyTooLargeError } from '@/lib/security/body-limit';
+import { InvalidJsonBodyError } from './api-request';
 
 /**
  * Standard API error response

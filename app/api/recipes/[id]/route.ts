@@ -17,7 +17,7 @@ import {
   withErrorHandling,
 } from '@/lib/utils/api-response';
 import { getSession, requireAuth } from '@/lib/utils/auth';
-import { readJsonBody } from '@/lib/security/body-limit';
+import { readJsonBody } from '@/lib/utils/api-request';
 
 interface RouteParams {
   params: Promise<{
