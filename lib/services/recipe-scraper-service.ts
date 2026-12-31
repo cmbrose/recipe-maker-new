@@ -2,7 +2,7 @@
 // Handles fetching and parsing recipes from URLs
 
 import { createRecipe, getRecipeByUrl } from './recipe-service';
-import { getScraperForUrl } from '../scrapers';
+import { getScraperForUrl, isUrlSupported } from '../scrapers';
 import { fetchHtml } from '../scrapers/utils';
 import { UnsupportedSiteError, ParsingError, ScraperError } from '@/types/scraper';
 import type { Recipe } from '@/types/recipe';
@@ -29,7 +29,7 @@ export async function createRecipeFromUrl(url: string): Promise<Recipe> {
 
   try {
     // Fetch HTML
-    const html = await fetchHtml(normalizedUrl);
+    const html = await fetchHtml(normalizedUrl, isUrlSupported);
 
     // Parse recipe
     const scraped = await scraper.parser(html);

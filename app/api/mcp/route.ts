@@ -9,7 +9,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { MCP_TOOLS } from '@/lib/mcp/tools';
 import type { MCPRequest, MCPResponse } from '@/lib/mcp/types';
 import z from 'zod';
-import { auth } from '@/auth';
+
+// The endpoint is unauthenticated, so only read-only tools are exposed until OAuth is added
+const PUBLIC_TOOL_NAMES = new Set(['list_recipes', 'get_recipe']);
+const PUBLIC_TOOLS = MCP_TOOLS.filter((tool) => PUBLIC_TOOL_NAMES.has(tool.name));
 
 /**
  * Handle MCP requests via POST
@@ -75,7 +78,6 @@ export async function POST(request: NextRequest) {
       error: {
         code: -32603,
         message: 'Internal error',
-        data: error instanceof Error ? error.message : 'Unknown error',
       },
     } as MCPResponse, { status: 500 });
   }
@@ -85,7 +87,7 @@ export async function POST(request: NextRequest) {
  * Get list of available tools (without handlers for client response)
  */
 function getToolsList() {
-  return MCP_TOOLS.map((tool) => ({
+  return PUBLIC_TOOLS.map((tool) => ({
     name: tool.name,
     description: tool.description,
     inputSchema: z.toJSONSchema(tool.inputSchema),
@@ -99,7 +101,7 @@ async function handleToolCall(params: any) {
   const { name, arguments: args } = params;
 
   // Find the tool by name
-  const tool = MCP_TOOLS.find(t => t.name === name);
+  const tool = PUBLIC_TOOLS.find(t => t.name === name);
   
   if (!tool) {
     throw new Error(`Unknown tool: ${name}`);

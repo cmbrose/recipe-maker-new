@@ -23,7 +23,7 @@ A modern recipe organization and meal planning application built with TypeScript
 - **UI Components**: shadcn/ui - planned
 
 ### Backend
-- **Runtime**: Node.js 20+
+- **Runtime**: Node.js 24+
 - **API**: Next.js API Routes
 - **ORM**: Prisma 6
 - **Validation**: Zod 4
@@ -59,7 +59,7 @@ recipe-maker/
 
 ### Prerequisites
 
-- Node.js 20+ and pnpm
+- Node.js 24+ and pnpm
 - MongoDB (local) OR Azure Cosmos DB account
 
 ### Installation

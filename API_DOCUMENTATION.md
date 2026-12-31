@@ -182,7 +182,7 @@ curl -X DELETE "http://localhost:3000/api/recipes/507f1f77bcf86cd799439011"
 ---
 
 ### Create from URL
-**POST** `/recipes/from-url`
+**POST** `/recipes/from-url` (requires sign-in)
 
 Create a recipe by scraping a URL (stub - Phase 4).
 

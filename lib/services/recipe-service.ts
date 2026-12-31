@@ -58,7 +58,8 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeLi
 
   const query: any = {};
   if (search) {
-    query.name = { $regex: search, $options: 'i' };
+    // Escape so user input is matched literally, never run as a pattern
+    query.name = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
   }
   if (tags && tags.length > 0) {
     query.tags = { $all: tags };

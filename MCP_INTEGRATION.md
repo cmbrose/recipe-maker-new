@@ -16,6 +16,8 @@ POST https://your-domain.com/api/mcp
 
 ## Available Tools
 
+> **Note:** Until MCP OAuth is added, only the read-only tools (`list_recipes`, `get_recipe`) are enabled. `create_recipe` and `update_recipe` are disabled.
+
 ### `list_recipes`
 
 List recipes with optional filtering, sorting, and pagination.

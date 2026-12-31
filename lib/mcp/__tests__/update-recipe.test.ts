@@ -169,8 +169,8 @@ describe('update_recipe tool', () => {
       });
 
       const callArg = mockUpdateRecipe.mock.calls[0][0];
-      expect(callArg.ingredients[0]).toEqual(newGroup);
-      expect(callArg.ingredients[1]).toEqual(existingRecipe.ingredients[1]);
+      expect(callArg.ingredients![0]).toEqual(newGroup);
+      expect(callArg.ingredients![1]).toEqual(existingRecipe.ingredients[1]);
     });
 
     it('applies multiple individual updates', async () => {

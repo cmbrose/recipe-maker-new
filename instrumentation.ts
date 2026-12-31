@@ -10,9 +10,9 @@ export async function register() {
       console.log('[Instrumentation] Setting up Application Insights...');
       
       try {
-        const { useAzureMonitor } = await import('@azure/monitor-opentelemetry');
+        const { useAzureMonitor: startAzureMonitor } = await import('@azure/monitor-opentelemetry');
         
-        useAzureMonitor({
+        startAzureMonitor({
           azureMonitorExporterOptions: {
             connectionString,
           },

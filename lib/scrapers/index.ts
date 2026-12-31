@@ -69,9 +69,14 @@ export const SCRAPERS: ScraperConfig[] = [
 export function getScraperForUrl(url: string): ScraperConfig | null {
   try {
     const parsedUrl = new URL(url);
-    const hostname = parsedUrl.hostname.replace(/^www\./, '');
+    if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') return null;
+    const { hostname } = parsedUrl;
 
-    return SCRAPERS.find((scraper) => hostname.includes(scraper.domain)) || null;
+    return (
+      SCRAPERS.find(
+        ({ domain }) => hostname === domain || hostname.endsWith(`.${domain}`)
+      ) || null
+    );
   } catch {
     return null;
   }
