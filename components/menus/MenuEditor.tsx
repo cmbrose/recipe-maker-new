@@ -137,7 +137,7 @@ export function MenuEditor({
 
                     {/* Recipes */}
                     <div className="space-y-4">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="text-2xl font-bold">Recipes</h2>
                             <Dialog open={showAddRecipeDialog} onOpenChange={setShowAddRecipeDialog}>
                                 <DialogTrigger asChild>
@@ -178,18 +178,18 @@ export function MenuEditor({
                                                         onClick={() => addRecipe(recipe.id)}
                                                     >
                                                         <CardContent className="p-4">
-                                                            <div className="flex items-center gap-4">
+                                                            <div className="flex items-center gap-2 sm:gap-4">
                                                                 {recipe.previewUrl && (
                                                                     <img
                                                                         src={recipe.previewUrl}
                                                                         alt={recipe.name}
-                                                                        className="w-16 h-16 object-cover rounded"
+                                                                        className="h-12 w-12 shrink-0 rounded object-cover sm:h-16 sm:w-16"
                                                                     />
                                                                 )}
-                                                                <div className="flex-1">
-                                                                    <h3 className="font-medium">{recipe.name}</h3>
+                                                                <div className="min-w-0 flex-1">
+                                                                    <h3 className="break-words font-medium">{recipe.name}</h3>
                                                                     {recipe.tags.length > 0 && (
-                                                                        <div className="flex gap-1 mt-1">
+                                                                        <div className="flex flex-wrap gap-1 mt-1">
                                                                             {recipe.tags.slice(0, 3).map((tag, i) => (
                                                                                 <span
                                                                                     key={i}
@@ -233,18 +233,18 @@ export function MenuEditor({
                                 {selectedRecipes.map((recipe) => (
                                     <Card key={recipe.id}>
                                         <CardContent className="p-4">
-                                            <div className="flex items-center gap-4">
+                                            <div className="flex items-center gap-2 sm:gap-4">
                                                 {recipe.previewUrl && (
                                                     <img
                                                         src={recipe.previewUrl}
                                                         alt={recipe.name}
-                                                        className="w-20 h-20 object-cover rounded"
+                                                        className="h-12 w-12 shrink-0 rounded object-cover sm:h-20 sm:w-20"
                                                     />
                                                 )}
-                                                <div className="flex-1">
-                                                    <h3 className="font-medium text-lg">{recipe.name}</h3>
+                                                <div className="min-w-0 flex-1">
+                                                    <h3 className="break-words font-medium sm:text-lg">{recipe.name}</h3>
                                                     {recipe.tags.length > 0 && (
-                                                        <div className="flex gap-1 mt-1">
+                                                        <div className="flex flex-wrap gap-1 mt-1">
                                                             {recipe.tags.slice(0, 5).map((tag, i) => (
                                                                 <span
                                                                     key={i}
@@ -261,7 +261,7 @@ export function MenuEditor({
                                                         </div>
                                                     )}
                                                     {(recipe.prepTime || recipe.cookTime || recipe.totalTime || recipe.servings) && (
-                                                        <div className="flex gap-3 mt-2 text-sm text-muted-foreground">
+                                                        <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-sm text-muted-foreground">
                                                             {recipe.prepTime && <span>Prep: {recipe.prepTime}</span>}
                                                             {recipe.cookTime && <span>Cook: {recipe.cookTime}</span>}
                                                             {recipe.totalTime && <span>Total: {recipe.totalTime}</span>}
@@ -273,6 +273,7 @@ export function MenuEditor({
                                                     type="button"
                                                     variant="ghost"
                                                     size="sm"
+                                                    aria-label={`Remove ${recipe.name}`}
                                                     onClick={() => removeRecipe(recipe.id)}
                                                 >
                                                     <X className="h-4 w-4" />
@@ -286,7 +287,7 @@ export function MenuEditor({
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center justify-between border-t pt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
                         <div>
                             {onDelete && (
                                 <Button

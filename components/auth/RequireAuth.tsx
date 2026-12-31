@@ -27,7 +27,7 @@ export function RequireAuth({ children, redirectTo = '/' }: RequireAuthProps) {
   // Show loading skeleton while checking authentication
   if (status === 'loading') {
     return (
-      <div className="container mx-auto py-8 px-4 max-w-4xl">
+      <div className="container mx-auto py-4 max-w-4xl">
         <Skeleton className="h-10 w-64 mb-6" />
         <div className="space-y-4">
           <Skeleton className="h-10 w-full" />
