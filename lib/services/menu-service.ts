@@ -1,6 +1,7 @@
 // Menu service - MongoDB version for Cosmos DB
 
 import { ObjectId } from '@/lib/db/mongo';
+import { isSqlBackend } from '@/lib/db/backend';
 import type { Menu, CreateMenuInput, UpdateMenuInput } from '@/types/menu';
 import type { Recipe } from '@/types/recipe';
 import { getRecipesByIds } from './recipe-service';
@@ -26,6 +27,7 @@ function toMenu(doc: WithId<Document>): Menu {
  * List all menus
  */
 export async function listMenus(): Promise<Menu[]> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).listMenus();
   const collection = await getMenusCollection();
   // Sorted in memory: Cosmos DB rejects sorting on unindexed fields
   const docs = await collection.find({}).toArray();
@@ -37,6 +39,7 @@ export async function listMenus(): Promise<Menu[]> {
  * Get a single menu by ID
  */
 export async function getMenu(id: string): Promise<Menu | null> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).getMenu(id);
   const collection = await getMenusCollection();
   const doc = await collection.findOne({ _id: new ObjectId(id) });
   return doc ? toMenu(doc) : null;
@@ -62,6 +65,7 @@ export async function getMenuWithRecipes(id: string): Promise<(Menu & { recipes:
  * Create a new menu
  */
 export async function createMenu(input: CreateMenuInput): Promise<Menu> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).createMenu(input);
   const collection = await getMenusCollection();
   const now = new Date();
   const doc = {
@@ -80,6 +84,7 @@ export async function createMenu(input: CreateMenuInput): Promise<Menu> {
  * Update an existing menu
  */
 export async function updateMenu(input: UpdateMenuInput): Promise<Menu> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).updateMenu(input);
   const { id, ...data } = input;
   const collection = await getMenusCollection();
   const update: any = { ...data, updatedAt: new Date() };
@@ -94,6 +99,7 @@ export async function updateMenu(input: UpdateMenuInput): Promise<Menu> {
  * Delete a menu
  */
 export async function deleteMenu(id: string): Promise<void> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).deleteMenu(id);
   const collection = await getMenusCollection();
   await collection.deleteOne({ _id: new ObjectId(id) });
 }
@@ -102,6 +108,7 @@ export async function deleteMenu(id: string): Promise<void> {
  * Add a recipe to a menu
  */
 export async function addRecipeToMenu(menuId: string, recipeId: string): Promise<Menu> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).addRecipeToMenu(menuId, recipeId);
   const menu = await getMenu(menuId);
   if (!menu) throw new Error('Menu not found');
   if (menu.recipeIds.includes(recipeId)) return menu;
@@ -120,6 +127,7 @@ export async function addRecipeToMenu(menuId: string, recipeId: string): Promise
  * Remove a recipe from a menu
  */
 export async function removeRecipeFromMenu(menuId: string, recipeId: string): Promise<Menu> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).removeRecipeFromMenu(menuId, recipeId);
   const collection = await getMenusCollection();
   await collection.updateOne(
     { _id: new ObjectId(menuId) },
@@ -134,6 +142,7 @@ export async function removeRecipeFromMenu(menuId: string, recipeId: string): Pr
  * Clear all recipes from a menu
  */
 export async function clearMenu(menuId: string): Promise<Menu> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).clearMenu(menuId);
   const collection = await getMenusCollection();
   await collection.updateOne(
     { _id: new ObjectId(menuId) },
@@ -148,6 +157,7 @@ export async function clearMenu(menuId: string): Promise<Menu> {
  * Reorder recipes in a menu
  */
 export async function reorderMenuRecipes(menuId: string, recipeIds: string[]): Promise<Menu> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).reorderMenuRecipes(menuId, recipeIds);
   const collection = await getMenusCollection();
   await collection.updateOne(
     { _id: new ObjectId(menuId) },
@@ -162,6 +172,7 @@ export async function reorderMenuRecipes(menuId: string, recipeIds: string[]): P
  * Find all menus containing a specific recipe
  */
 export async function getMenusContainingRecipe(recipeId: string): Promise<Menu[]> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).getMenusContainingRecipe(recipeId);
   const collection = await getMenusCollection();
   const docs = await collection.find({ recipeIds: recipeId }).toArray();
   return docs.map(toMenu);
@@ -171,6 +182,7 @@ export async function getMenusContainingRecipe(recipeId: string): Promise<Menu[]
  * Remove a recipe from all menus (useful when deleting a recipe)
  */
 export async function removeRecipeFromAllMenus(recipeId: string): Promise<void> {
+  if (isSqlBackend()) return (await import('./sql-menu-service')).removeRecipeFromAllMenus(recipeId);
   const collection = await getMenusCollection();
   await collection.updateMany(
     { recipeIds: recipeId },

@@ -83,6 +83,10 @@ recipe-maker/
    COSMOS_DB_CONNECTION_STRING="your-cosmos-db-connection-string"
    ```
 
+   The connection string must use `mongodb://`, not `mongodb+srv://`. The
+   installed MongoDB driver is affected by an SRV-record validation advisory;
+   the application rejects SRV connection strings as a mitigation.
+
    > **Note:** Prisma CLI requires `.env` (not `.env.local`). See [ENV_SETUP.md](ENV_SETUP.md) for details.
 
 4. Generate Prisma client:
@@ -140,6 +144,11 @@ COSMOS_DB_CONNECTION_STRING="mongodb://localhost:27017/recipe-maker-dev"
    ```env
    COSMOS_DB_CONNECTION_STRING="mongodb://your-account.mongo.cosmos.azure.com:10255/?ssl=true..."
    ```
+
+The production backup and restore procedure is documented in
+[`scripts/BACKUP.md`](scripts/BACKUP.md). Azure SQL migration staging and its
+remaining cutover requirements are documented in
+[`scripts/SQL-MIGRATION.md`](scripts/SQL-MIGRATION.md).
 
 ### Option 3: Cosmos DB Emulator (Windows)
 

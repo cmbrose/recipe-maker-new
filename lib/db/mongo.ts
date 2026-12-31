@@ -1,13 +1,13 @@
 // MongoDB client singleton for Cosmos DB
 import { MongoClient, Db, Collection, ObjectId } from 'mongodb';
+import { requireMongoConnectionString } from './connection-string';
 
 let client: MongoClient;
 let db: Db;
 
 export async function getMongoClient(): Promise<MongoClient> {
   if (!client) {
-    const uri = process.env.COSMOS_DB_CONNECTION_STRING;
-    if (!uri) throw new Error('COSMOS_DB_CONNECTION_STRING is not set');
+    const uri = requireMongoConnectionString(process.env.COSMOS_DB_CONNECTION_STRING);
     client = new MongoClient(uri, { 
       // useUnifiedTopology: true // not needed in v4+
     });

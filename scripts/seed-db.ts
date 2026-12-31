@@ -223,6 +223,9 @@ const sampleRecipes: Omit<Recipe, 'id'>[] = [
 ];
 
 async function seed() {
+  if (process.env.DATA_BACKEND && process.env.DATA_BACKEND !== 'mongo') {
+    throw new Error('The seed script only supports DATA_BACKEND=mongo; refusing to modify Cosmos');
+  }
   console.log('🌱 Starting database seed...\n');
 
   try {

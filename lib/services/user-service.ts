@@ -1,10 +1,12 @@
 import { getAllowedUsersCollection, type AllowedUserDocument } from '@/lib/db/client';
+import { isSqlBackend } from '@/lib/db/backend';
 
 /**
  * Check if an email is in the allowed users list
  */
 export async function isEmailAllowed(email: string): Promise<boolean> {
   try {
+    if (isSqlBackend()) return await (await import('./sql-user-service')).isEmailAllowed(email);
     const collection = await getAllowedUsersCollection();
     const user = await collection.findOne({
       email: email.toLowerCase() // Case-insensitive comparison
@@ -22,6 +24,7 @@ export async function isEmailAllowed(email: string): Promise<boolean> {
  */
 export async function addAllowedEmail(email: string): Promise<void> {
   try {
+    if (isSqlBackend()) return await (await import('./sql-user-service')).addAllowedEmail(email);
     const collection = await getAllowedUsersCollection();
 
     // Check if already exists
@@ -51,6 +54,7 @@ export async function addAllowedEmail(email: string): Promise<void> {
  */
 export async function removeAllowedEmail(email: string): Promise<void> {
   try {
+    if (isSqlBackend()) return await (await import('./sql-user-service')).removeAllowedEmail(email);
     const collection = await getAllowedUsersCollection();
     await collection.deleteOne({
       email: email.toLowerCase()
@@ -66,6 +70,7 @@ export async function removeAllowedEmail(email: string): Promise<void> {
  */
 export async function getAllowedEmails(): Promise<string[]> {
   try {
+    if (isSqlBackend()) return await (await import('./sql-user-service')).getAllowedEmails();
     const collection = await getAllowedUsersCollection();
     const users = await collection.find({}).toArray();
     return users.map(u => u.email);
