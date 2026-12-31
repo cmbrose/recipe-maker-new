@@ -22,8 +22,10 @@ The deployment workflow requires the following secrets to be configured in your 
 
 ### Required Secrets
 
-#### `AZURE_CREDENTIALS`
-Azure service principal credentials (already configured in your repo).
+#### Azure login (OIDC)
+No Azure password is stored. GitHub Actions signs in through a federated credential on the
+`recipe-maker-github-actions` app registration (subject `repo:cmbrose/recipe-maker-new:ref:refs/heads/main`).
+It needs these repository **variables** (not secrets): `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
 
 #### `AUTH_SECRET` ⭐ **NEW**
 A random secret for NextAuth.js session encryption.

@@ -6,13 +6,6 @@ import type { Recipe as RecipeType } from '@/types/recipe';
 import type { Menu as MenuType } from '@/types/menu';
 import type { AllowedUser } from '@/types/user';
 
-if (!process.env.COSMOS_DB_CONNECTION_STRING) {
-  throw new Error('COSMOS_DB_CONNECTION_STRING environment variable is not set');
-}
-
-const uri = process.env.COSMOS_DB_CONNECTION_STRING;
-const options = {};
-
 // MongoDB document types with _id as ObjectId
 export interface RecipeDocument extends Omit<RecipeType, 'id'> {
   _id: ObjectId;
@@ -26,36 +19,28 @@ export interface AllowedUserDocument extends Omit<AllowedUser, 'id'> {
   _id: ObjectId;
 }
 
-// Global client cache for development
+// Cached on globalThis to survive hot reloads in development
 const globalForMongo = globalThis as unknown as {
-  client: MongoClient | undefined;
   clientPromise: Promise<MongoClient> | undefined;
 };
 
-let client: MongoClient;
-let clientPromise: Promise<MongoClient>;
-
-if (process.env.NODE_ENV === 'development') {
-  // In development, reuse the client across hot reloads
-  if (!globalForMongo.client) {
-    client = new MongoClient(uri, options);
-    globalForMongo.client = client;
-    globalForMongo.clientPromise = client.connect();
+// Connect on first use so that builds don't need a connection string
+function getClient(): Promise<MongoClient> {
+  if (!globalForMongo.clientPromise) {
+    const uri = process.env.COSMOS_DB_CONNECTION_STRING;
+    if (!uri) {
+      throw new Error('COSMOS_DB_CONNECTION_STRING environment variable is not set');
+    }
+    globalForMongo.clientPromise = new MongoClient(uri).connect();
   }
-  client = globalForMongo.client;
-  clientPromise = globalForMongo.clientPromise!;
-} else {
-  // In production, create a new client
-  client = new MongoClient(uri, options);
-  clientPromise = client.connect();
+  return globalForMongo.clientPromise;
 }
 
-// Export the promise and helper functions
-export { clientPromise, ObjectId };
+export { ObjectId };
 
 // Helper to get database
 export async function getDatabase(): Promise<Db> {
-  const client = await clientPromise;
+  const client = await getClient();
   return client.db('recipe-maker');
 }
 
@@ -73,12 +58,4 @@ export async function getMenusCollection(): Promise<Collection<MenuDocument>> {
 export async function getAllowedUsersCollection(): Promise<Collection<AllowedUserDocument>> {
   const db = await getDatabase();
   return db.collection<AllowedUserDocument>('AllowedUser');
-}
-
-// Graceful shutdown
-if (process.env.NODE_ENV === 'production') {
-  process.on('beforeExit', async () => {
-    const client = await clientPromise;
-    await client.close();
-  });
 }

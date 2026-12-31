@@ -10,6 +10,7 @@ import {
   validationErrorResponse,
   withErrorHandling,
 } from '@/lib/utils/api-response';
+import { requireAuth } from '@/lib/utils/auth';
 import { UnsupportedSiteError, ParsingError, ScraperError } from '@/types/scraper';
 
 /**
@@ -17,6 +18,10 @@ import { UnsupportedSiteError, ParsingError, ScraperError } from '@/types/scrape
  * Create a recipe by scraping a URL
  */
 export const POST = withErrorHandling(async (request: NextRequest) => {
+  // Require authentication
+  const authError = await requireAuth();
+  if (authError) return authError;
+
   const body = await request.json();
 
   // Validate URL

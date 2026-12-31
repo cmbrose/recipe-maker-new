@@ -1,14 +1,10 @@
 # Dockerfile for Next.js + MongoDB + Cosmos DB + App Insights
-FROM node:20-slim AS base
+FROM node:24-slim AS base
 WORKDIR /app
 
-# Build arg for connection string (needed during build for page data collection)
-ARG COSMOS_DB_CONNECTION_STRING
-ENV COSMOS_DB_CONNECTION_STRING=$COSMOS_DB_CONNECTION_STRING
-
 # Install dependencies
-COPY package.json pnpm-lock.yaml ./
-RUN npm install -g pnpm && pnpm install --frozen-lockfile
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN npm install -g pnpm@11.29.1 && pnpm install --frozen-lockfile
 
 # Copy source
 COPY . .
@@ -17,7 +13,7 @@ COPY . .
 RUN pnpm build
 
 # Production image
-FROM node:20-slim AS runner
+FROM node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

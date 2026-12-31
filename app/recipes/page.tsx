@@ -46,6 +46,7 @@ function RecipesContent() {
     const searchFromUrl = searchParams.get('search');
     const sortFromUrl = searchParams.get('sort') as RecipeFilters['sort'];
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs state from the URL
     setFilters({
       tags: tagsFromUrl.length > 0 ? tagsFromUrl : undefined,
       search: searchFromUrl || undefined,
