@@ -87,6 +87,12 @@ export const UpdateMenuSchema = z.object({
 /**
  * URL validation
  */
+/** Parses a positive integer query parameter, clamped to max */
+export function intParam(value: string | null, fallback: number, max: number): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return parsed > 0 ? Math.min(parsed, max) : fallback;
+}
+
 export const UrlSchema = z.string().url('Invalid URL');
 
 /**

@@ -189,6 +189,13 @@ The app will be able to automatically scrape recipes from:
 - King Arthur Baking
 - Minimalist Baker
 
+## Security and logging
+
+- Anonymous clients are rate limited per IP (`proxy.ts`); signed-in users are not.
+- Crawlers are refused, `robots.txt` disallows everything and responses are marked `noindex`.
+- Each request is logged as a JSON line. In Log Analytics:
+  `ContainerAppConsoleLogs_CL | extend r = parse_json(Log_s) | where r.type == "request"`
+
 ## API Endpoints (Planned)
 
 ### Recipes
