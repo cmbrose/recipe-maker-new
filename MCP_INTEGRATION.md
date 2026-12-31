@@ -197,10 +197,11 @@ The staging tenant has rejected an unregistered Claude callback, a missing PKCE
 challenge, and a `plain` challenge. An S256 request reached the login page; this
 alone does not validate the token exchange or refresh flow. Claude subsequently
 connected and made authorized calls. During refresh testing, Auth0 recorded a
-successful refresh exchange after offline access was enabled; confirm the
-event's staging audience and successful use without another interactive sign-in.
-Claude reported retries during the test, so do not treat the exchange alone as
-proof that the end-to-end refresh experience is reliable.
+successful refresh exchange after offline access was enabled. The owner
+reported that a later staging request after six minutes refreshed and worked
+without another sign-in, and an immediate subsequent request also worked.
+An earlier attempt involved retries for an unknown reason. Confirm public-client
+refresh token rotation or sender-constraining in the Auth0 client configuration.
 
 ## Verify and troubleshoot
 
