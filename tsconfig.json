@@ -39,7 +39,6 @@
   "exclude": [
     "node_modules",
     "scripts",
-    "recipe-maker-rails",
-    "prisma"
+    "recipe-maker-rails"
   ]
 }

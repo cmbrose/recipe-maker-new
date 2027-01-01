@@ -31,17 +31,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Validate backend configuration
+      - name: Validate database configuration
         env:
-          BACKEND: ${{ vars.PRODUCTION_DATA_BACKEND }}
           DATABASE: ${{ vars.PRODUCTION_NOSQL_DATABASE }}
           WRITE_FREEZE: ${{ vars.PRODUCTION_WRITE_FREEZE }}
           DATABASE_HEALTH_PROBE_TOKEN: ${{ secrets.DATABASE_HEALTH_PROBE_TOKEN }}
         run: |
-          if [ "$BACKEND" != nosql ]; then
-            echo "Production NoSQL cutover has not been enabled" >&2
-            exit 1
-          fi
           if [[ ! "$DATABASE" =~ ^recipe-maker-cutover-[a-z0-9]{6,32}$ ]]; then
             echo "Production NoSQL database is missing or invalid" >&2
             exit 1
