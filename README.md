@@ -288,7 +288,7 @@ This is a complete rewrite of the original `recipe-maker-rails` application. Key
 
 - **Full TypeScript**: Type safety across the entire stack
 - **Modern Stack**: Next.js 16 with App Router instead of Rails + Webpacker
-- **Serverless Database**: Cosmos DB instead of MySQL
+- **Serverless Database**: Cosmos DB for NoSQL
 - **Simplified Hosting**: Azure Static Web Apps instead of Kubernetes
 - **60-70% Cost Reduction**: More efficient infrastructure
 - **Latest React**: React 19 with Server Components

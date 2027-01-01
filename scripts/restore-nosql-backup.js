@@ -8,9 +8,10 @@ const { AzureCliCredential } = require('@azure/identity');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { checksum } = require('./backup-nosql');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { insertVerified, pendingRecords } = require('./import-nosql-backup');
+const { isDeepStrictEqual } = require('node:util');
 
 const names = ['Recipe', 'Menu', 'AllowedUser'];
+const systemFields = new Set(['_rid', '_self', '_etag', '_attachments', '_ts']);
 
 function verifyBackup(content, expected) {
   if (!expected || checksum(content) !== expected.sha256) throw new Error('Backup checksum mismatch');
@@ -27,6 +28,47 @@ function validateRestore(source, target) {
   }
   if (target !== 'recipe-maker-restore-drill' && !/^recipe-maker-restore-[a-z0-9]{6,32}$/.test(target)) {
     throw new Error('Invalid restore database');
+  }
+}
+
+function withoutSystemFields(document) {
+  return Object.fromEntries(Object.entries(document).filter(([key]) => !systemFields.has(key)));
+}
+
+function pendingRecords(expected, existing) {
+  const source = new Map(expected.map(doc => [doc.id, doc]));
+  const seen = new Set();
+  for (const raw of existing) {
+    const doc = withoutSystemFields(raw);
+    if (seen.has(doc.id) || !source.has(doc.id) || !isDeepStrictEqual(doc, source.get(doc.id))) {
+      throw new Error('Target contains unexpected or changed documents');
+    }
+    seen.add(doc.id);
+  }
+  return expected.filter(doc => !seen.has(doc.id));
+}
+
+function transient(error) {
+  return [408, 429, 500, 502, 503, 504, 'ETIMEDOUT', 'ECONNRESET', 'EPIPE'].includes(error?.code);
+}
+
+async function insertVerified(container, doc) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      try {
+        await container.items.create(doc);
+      } catch (error) {
+        if (error?.code !== 409) throw error;
+      }
+      const { resource } = await container.item(doc.id, doc.id).read();
+      if (!resource || !isDeepStrictEqual(withoutSystemFields(resource), doc)) {
+        throw new Error('NoSQL readback mismatch');
+      }
+      return;
+    } catch (error) {
+      if (!transient(error) || attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
   }
 }
 
@@ -63,4 +105,4 @@ async function main() {
   }
 }
 if (require.main === module) main().catch(() => { console.error('Restore drill failed; sensitive details suppressed. Inspect target before retrying.'); process.exitCode = 1; });
-module.exports = { validateRestore, verifyBackup };
+module.exports = { validateRestore, verifyBackup, pendingRecords, insertVerified };

@@ -164,8 +164,7 @@ to the tenant's issuer, including its trailing slash. The Post Login Action
 must apply the same verified-Google checks to the staging resource, and the
 test client needs an explicit grant for that API.
 
-The existing MCP staging app and `recipe-maker-cosmos-dev` use the Mongo API;
-they are not compatible with this NoSQL adapter until separately reprovisioned.
+There is no hosted staging app at present; provision one before following this.
 Do not point staging or development at the production NoSQL database.
 
 After deployment, check the staging metadata and unauthenticated challenge
@@ -184,16 +183,6 @@ Also validate PKCE, redirect rejection, and refresh against the real provider.
 These live checks are separate from the automated tests. Keep the staging app
 and test database isolated, and stop or remove test resources when no longer
 needed according to the owner's retention preference.
-
-The staging tenant has rejected an unregistered Claude callback, a missing PKCE
-challenge, and a `plain` challenge. An S256 request reached the login page; this
-alone does not validate the token exchange or refresh flow. Claude subsequently
-connected and made authorized calls. During refresh testing, Auth0 recorded a
-successful refresh exchange after offline access was enabled. The owner
-reported that a later staging request after six minutes refreshed and worked
-without another sign-in, and an immediate subsequent request also worked.
-An earlier attempt involved retries for an unknown reason. Confirm public-client
-refresh token rotation or sender-constraining in the Auth0 client configuration.
 
 ## Verify and troubleshoot
 
