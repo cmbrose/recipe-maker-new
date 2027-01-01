@@ -28,3 +28,16 @@ it('does not mark a recipe viewed for a session that is no longer allowed', asyn
   expect((await GET(request, { params: Promise.resolve({ id: 'target' }) })).status).toBe(200);
   expect(markRecipeAsViewed).not.toHaveBeenCalled();
 });
+
+it('passes explicit empty optional fields through an update', async () => {
+  jest.mocked(requireAuth).mockResolvedValue(null);
+  jest.mocked(getRecipe).mockResolvedValue({ id: 'target' } as Awaited<ReturnType<typeof getRecipe>>);
+  const request = new NextRequest('https://example.com/api/recipes/target', {
+    method: 'PUT',
+    body: JSON.stringify({ prepTime: '', cookTime: '', totalTime: '', servings: '', previewUrl: '', source: '' }),
+  });
+  expect((await PUT(request, { params: Promise.resolve({ id: 'target' }) })).status).toBe(200);
+  expect(updateRecipe).toHaveBeenCalledWith({
+    id: 'target', prepTime: '', cookTime: '', totalTime: '', servings: '', previewUrl: '', source: '',
+  });
+});

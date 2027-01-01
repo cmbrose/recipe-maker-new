@@ -71,6 +71,7 @@ export function useAddRecipeToMenu() {
       menuApi.addRecipe(menuId, recipeId),
     onSuccess: (_, { menuId }) => {
       queryClient.invalidateQueries({ queryKey: menuKeys.detail(menuId) });
+      queryClient.invalidateQueries({ queryKey: menuKeys.lists() });
     },
   });
 }
@@ -83,6 +84,7 @@ export function useRemoveRecipeFromMenu() {
       menuApi.removeRecipe(menuId, recipeId),
     onSuccess: (_, { menuId }) => {
       queryClient.invalidateQueries({ queryKey: menuKeys.detail(menuId) });
+      queryClient.invalidateQueries({ queryKey: menuKeys.lists() });
     },
   });
 }

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useForm, useFieldArray, Controller, useWatch, Control } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from '@/lib/zod-client';
+import { recipeSchema, type RecipeFormValues } from './recipe-form';
 import { X, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -76,42 +76,7 @@ function useAutoExpandingFieldArray<T>({
     return { fields, remove, inputRefs };
 }
 
-// Validation schema
-// Note: HTML inputs return strings, so we coerce to numbers where needed
-// The form handles conversion to proper types on submit
-// Custom validation ensures filtered arrays are not empty
-const recipeSchema = z.object({
-    name: z.string().min(1, 'Recipe name is required').max(200, 'Name is too long'),
-    prepTime: z.coerce.string().optional(),
-    cookTime: z.coerce.string().optional(),
-    totalTime: z.coerce.string().optional(),
-    servings: z.coerce.string().optional(),
-    previewUrl: z.union([z.url(), z.literal('')]).optional(),
-    source: z.union([z.url(), z.literal('')]).optional(),
-    tags: z.array(z.string()),
-    notes: z.array(z.string()),
-    ingredientGroups: z.array(
-        z.object({
-            name: z.string().optional(),
-            ingredients: z.array(z.string()),
-        })
-    ).refine(
-        (groups) => {
-            // Check if there's at least one group with at least one non-empty item
-            return groups.some(group => group.ingredients.some(item => item.trim() !== ''));
-        },
-        { message: 'At least one ingredient is required' }
-    ),
-    directions: z.array(z.string()).refine(
-        (directions) => {
-            // Check if there's at least one non-empty direction
-            return directions.some(dir => dir.trim() !== '');
-        },
-        { message: 'At least one direction is required' }
-    ),
-});
-
-export type RecipeFormValues = z.infer<typeof recipeSchema>;
+export type { RecipeFormValues } from './recipe-form';
 
 interface RecipeEditorProps {
     recipe?: Recipe;
@@ -236,17 +201,9 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
         try {
             setSubmitError(null);
 
-            // Convert empty strings to undefined for optional fields
-            // Numeric fields are already coerced by Zod
             // Filter out empty items from arrays
             const cleanData = {
                 ...data,
-                prepTime: data.prepTime === '' ? undefined : data.prepTime,
-                cookTime: data.cookTime === '' ? undefined : data.cookTime,
-                totalTime: data.totalTime === '' ? undefined : data.totalTime,
-                servings: data.servings === '' ? undefined : data.servings,
-                previewUrl: data.previewUrl === '' ? undefined : data.previewUrl,
-                source: data.source === '' ? undefined : data.source,
                 ingredientGroups: data.ingredientGroups
                     .map(group => ({
                         ...group,

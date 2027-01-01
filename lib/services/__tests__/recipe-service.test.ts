@@ -1,0 +1,66 @@
+import { mutateDocument } from '@/lib/db/nosql';
+import { RecipeNotFoundError, RecipeUpdateIndexError, updateRecipe } from '../recipe-service';
+import type { Recipe } from '@/types/recipe';
+
+jest.mock('@/lib/db/nosql', () => ({
+  mutateDocument: jest.fn(),
+  createDocument: jest.fn(), deleteDocument: jest.fn(), getDocument: jest.fn(),
+  listDocuments: jest.fn(), newId: jest.fn(), normalizeId: jest.fn(),
+}));
+
+const recipe: Recipe = {
+  id: 'a'.repeat(24), name: 'Soup',
+  ingredients: [{ ingredients: ['water'] }], directions: ['Mix', 'Boil'],
+  tags: ['dinner'], notes: ['Serve warm'], sourceKind: 'manual',
+  createdAt: new Date('2024-01-01'), updatedAt: new Date('2024-01-01'),
+};
+
+beforeEach(() => jest.resetAllMocks());
+
+it('reapplies indexed changes to the latest document on an optimistic retry', async () => {
+  jest.mocked(mutateDocument).mockImplementation(async (_collection, _id, mutate) => {
+    mutate(recipe);
+    const latest: Recipe = { ...recipe, tags: ['concurrent'], directions: ['Stir', 'Boil'] };
+    return mutate(latest);
+  });
+  const updated = await updateRecipe({ id: recipe.id, name: 'New soup' }, {
+    directionUpdates: [{ index: 1, value: 'Simmer' }],
+  });
+  expect(updated.name).toBe('New soup');
+  expect(updated.directions).toEqual(['Stir', 'Simmer']);
+  expect(updated.tags).toEqual(['concurrent']);
+});
+
+it('applies indexed changes after replacements for every array', async () => {
+  jest.mocked(mutateDocument).mockImplementation(async (_collection, _id, mutate) => mutate(recipe));
+  const updated = await updateRecipe({
+    id: recipe.id, directions: ['A', 'B'], tags: ['old'],
+  }, {
+    ingredientUpdates: [{ index: 0, value: { ingredients: ['stock'] } }],
+    directionUpdates: [{ index: 1, value: 'C' }],
+    tagUpdates: [{ index: 0, value: 'new' }],
+    noteUpdates: [{ index: 0, value: 'Serve cold' }],
+  });
+  expect(updated.ingredients).toEqual([{ ingredients: ['stock'] }]);
+  expect(updated.directions).toEqual(['A', 'C']);
+  expect(updated.tags).toEqual(['new']);
+  expect(updated.notes).toEqual(['Serve cold']);
+});
+
+it('rejects invalid indices and reports missing recipes', async () => {
+  jest.mocked(mutateDocument).mockImplementation(async (_collection, _id, mutate) => mutate(recipe));
+  await expect(updateRecipe({ id: recipe.id }, {
+    directionUpdates: [{ index: 2, value: 'Invalid' }],
+  })).rejects.toBeInstanceOf(RecipeUpdateIndexError);
+  jest.mocked(mutateDocument).mockResolvedValue(null);
+  await expect(updateRecipe({ id: recipe.id })).rejects.toBeInstanceOf(RecipeNotFoundError);
+});
+
+it('preserves explicit empty fields but leaves omitted fields unchanged', async () => {
+  const original: Recipe = { ...recipe, source: 'https://example.com', prepTime: '15 min', servings: '4' };
+  jest.mocked(mutateDocument).mockImplementation(async (_collection, _id, mutate) => mutate(original));
+  const updated = await updateRecipe({ id: recipe.id, source: '', prepTime: '' });
+  expect(updated.source).toBe('');
+  expect(updated.prepTime).toBe('');
+  expect(updated.servings).toBe('4');
+});

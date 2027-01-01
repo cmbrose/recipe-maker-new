@@ -2,6 +2,7 @@ import { getRecipe, getRecipesByIds, listRecipes, updateRecipe } from '@/lib/ser
 import { addRecipeToMenu, getMenu, getMenuWithRecipes } from '@/lib/services/menu-service';
 import { isEmailAllowed } from '@/lib/services/user-service';
 import { listDocuments, getDocument, mutateDocument } from '@/lib/db/nosql';
+import type { Menu } from '@/types/menu';
 
 jest.mock('@/lib/db/nosql', () => ({
   listDocuments: jest.fn(), getDocument: jest.fn(), mutateDocument: jest.fn(),
@@ -37,6 +38,14 @@ it('preserves menu recipe order and avoids duplicate additions', async () => {
   expect((await getMenuWithRecipes(menu.id))?.recipes.map(recipe => recipe.id)).toEqual([b, a]);
   mutate.mockImplementation(async (_name, _id, fn) => fn(menu as never));
   expect((await addRecipeToMenu(menu.id, a)).recipeIds).toEqual([b, a]);
+});
+
+it('resolves uppercase menu references to normalized recipe IDs', async () => {
+  const id = 'a'.repeat(24);
+  const menu: Menu = { id: '1'.repeat(24), name: 'Menu', recipeIds: [id.toUpperCase()], createdAt: new Date(), updatedAt: new Date() };
+  get.mockResolvedValue(menu);
+  list.mockResolvedValue([{ id, createdAt: new Date() }]);
+  expect((await getMenuWithRecipes('1'.repeat(24)))?.recipes.map(recipe => recipe.id)).toEqual([id]);
 });
 
 it('hides legacy fields from returned recipes and menus without changing stored documents', async () => {

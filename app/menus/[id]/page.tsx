@@ -75,7 +75,9 @@ export default function MenuDetailPage({
                   className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
                 >
                   <span className="text-sm text-muted-foreground w-6">{idx + 1}.</span>
-                  <span className="min-w-0 break-all text-sm font-medium">Recipe {recipeId}</span>
+                  <span className="min-w-0 break-words text-sm font-medium">
+                    {menu.recipes.find(recipe => recipe.id === recipeId.toLowerCase())?.name ?? `Unavailable recipe (${recipeId})`}
+                  </span>
                 </Link>
               ))}
             </div>

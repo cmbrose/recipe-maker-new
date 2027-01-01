@@ -1,5 +1,36 @@
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
-import type { Recipe, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult } from '@/types/recipe';
+import type { Recipe, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult, IngredientGroup } from '@/types/recipe';
+
+type IndexedUpdate<T> = { index: number; value: T };
+export interface RecipeArrayUpdates {
+  ingredientUpdates?: IndexedUpdate<IngredientGroup>[];
+  directionUpdates?: IndexedUpdate<string>[];
+  tagUpdates?: IndexedUpdate<string>[];
+  noteUpdates?: IndexedUpdate<string>[];
+}
+
+export class RecipeNotFoundError extends Error {
+  constructor() {
+    super('Recipe not found');
+  }
+}
+
+export class RecipeUpdateIndexError extends Error {
+  constructor(index: number, length: number) {
+    super(`Update index ${index} is out of bounds for array of length ${length}`);
+  }
+}
+
+function applyIndexedUpdates<T>(base: T[], updates: IndexedUpdate<T>[]): T[] {
+  const result = [...base];
+  for (const { index, value } of updates) {
+    if (!Number.isInteger(index) || index < 0 || index >= result.length) {
+      throw new RecipeUpdateIndexError(index, result.length);
+    }
+    result[index] = value;
+  }
+  return result;
+}
 
 function toRecipe(recipe: Recipe): Recipe {
   const { id, name, prepTime, cookTime, totalTime, servings, ingredients, directions, previewUrl,
@@ -59,11 +90,19 @@ export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
   return toRecipe(recipe);
 }
 
-export async function updateRecipe(input: UpdateRecipeInput): Promise<Recipe> {
+export async function updateRecipe(input: UpdateRecipeInput, updates: RecipeArrayUpdates = {}): Promise<Recipe> {
   const { id, ...data } = input;
   const changes = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
-  const recipe = await mutateDocument<Recipe>('Recipe', id, current => ({ ...current, ...changes, updatedAt: new Date() }));
-  if (!recipe) throw new Error('Recipe not found');
+  const recipe = await mutateDocument<Recipe>('Recipe', id, current => ({
+    ...current,
+    ...changes,
+    ...(updates.ingredientUpdates?.length ? { ingredients: applyIndexedUpdates(data.ingredients ?? current.ingredients, updates.ingredientUpdates) } : {}),
+    ...(updates.directionUpdates?.length ? { directions: applyIndexedUpdates(data.directions ?? current.directions, updates.directionUpdates) } : {}),
+    ...(updates.tagUpdates?.length ? { tags: applyIndexedUpdates(data.tags ?? current.tags, updates.tagUpdates) } : {}),
+    ...(updates.noteUpdates?.length ? { notes: applyIndexedUpdates(data.notes ?? current.notes, updates.noteUpdates) } : {}),
+    updatedAt: new Date(),
+  }));
+  if (!recipe) throw new RecipeNotFoundError();
   return toRecipe(recipe);
 }
 

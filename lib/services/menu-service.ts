@@ -1,4 +1,4 @@
-import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId } from '@/lib/db/nosql';
+import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
 import type { Menu, CreateMenuInput, UpdateMenuInput } from '@/types/menu';
 import type { Recipe } from '@/types/recipe';
 import { getRecipesByIds } from './recipe-service';
@@ -19,7 +19,7 @@ export async function getMenuWithRecipes(id: string): Promise<(Menu & { recipes:
   const menu = await getMenu(id);
   if (!menu) return null;
   const recipes = new Map((await getRecipesByIds(menu.recipeIds)).map(recipe => [recipe.id, recipe]));
-  return { ...menu, recipes: menu.recipeIds.map(key => recipes.get(key)).filter((recipe): recipe is Recipe => !!recipe) };
+  return { ...menu, recipes: menu.recipeIds.map(key => recipes.get(normalizeId(key))).filter((recipe): recipe is Recipe => !!recipe) };
 }
 export async function createMenu(input: CreateMenuInput): Promise<Menu> {
   const now = new Date();

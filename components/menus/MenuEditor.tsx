@@ -36,6 +36,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import type { Menu } from '@/types/menu';
 import type { Recipe } from '@/types/recipe';
+import { useInfiniteRecipes } from '@/lib/hooks/useRecipes';
 
 // Validation schema
 const menuSchema = z.object({
@@ -51,7 +52,6 @@ interface MenuEditorProps {
     onSave: (data: MenuFormValues) => Promise<void>;
     onDelete?: () => Promise<void>;
     isLoading?: boolean;
-    availableRecipes?: Recipe[];
 }
 
 export function MenuEditor({
@@ -60,11 +60,19 @@ export function MenuEditor({
     onSave,
     onDelete,
     isLoading,
-    availableRecipes = []
 }: MenuEditorProps) {
     const [showAddRecipeDialog, setShowAddRecipeDialog] = useState(false);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [addedRecipes, setAddedRecipes] = useState<Recipe[]>([]);
+    const {
+        data: availableData,
+        isLoading: isLoadingRecipes,
+        error: recipesError,
+        hasNextPage,
+        isFetchingNextPage,
+        fetchNextPage,
+    } = useInfiniteRecipes({ search: searchQuery.trim() || undefined }, 20, showAddRecipeDialog);
 
     // Initialize form with existing menu data or defaults
     const form = useForm<MenuFormValues>({
@@ -84,10 +92,11 @@ export function MenuEditor({
         await onSave(data);
     };
 
-    const addRecipe = (recipeId: string) => {
+    const addRecipe = (recipe: Recipe) => {
         const currentIds = form.getValues('recipeIds');
-        if (!currentIds.includes(recipeId)) {
-            form.setValue('recipeIds', [...currentIds, recipeId]);
+        if (!currentIds.some(id => id.toLowerCase() === recipe.id)) {
+            form.setValue('recipeIds', [...currentIds, recipe.id]);
+            setAddedRecipes(current => [...current.filter(item => item.id !== recipe.id), recipe]);
         }
         setShowAddRecipeDialog(false);
         setSearchQuery('');
@@ -100,17 +109,14 @@ export function MenuEditor({
 
     // Get recipe details for selected recipes using useWatch to avoid React Compiler warnings
     const recipeIds = useWatch({ control: form.control, name: 'recipeIds' }) || [];
-    const selectedRecipes = recipeIds
-        .map(id => recipes.find(r => r.id === id) || availableRecipes.find(r => r.id === id))
-        .filter((r): r is Recipe => r !== undefined);
+    const selectedRecipes = recipeIds.map(id => ({
+        id,
+        recipe: recipes.find(r => r.id === id.toLowerCase()) || addedRecipes.find(r => r.id === id.toLowerCase()),
+    }));
 
     // Filter available recipes for the dialog
-    const filteredAvailableRecipes = availableRecipes.filter(recipe => {
-        const alreadyAdded = form.getValues('recipeIds').includes(recipe.id);
-        const matchesSearch = searchQuery.trim() === '' ||
-            recipe.name.toLowerCase().includes(searchQuery.toLowerCase());
-        return !alreadyAdded && matchesSearch;
-    });
+    const filteredAvailableRecipes = (availableData?.pages.flatMap(page => page.recipes) || [])
+        .filter(recipe => !recipeIds.some(id => id.toLowerCase() === recipe.id));
 
     return (
         <>
@@ -166,7 +172,11 @@ export function MenuEditor({
                                         </div>
 
                                         <div className="space-y-2">
-                                            {filteredAvailableRecipes.length === 0 ? (
+                                            {recipesError ? (
+                                                <p className="text-sm text-destructive">Error loading recipes: {recipesError.message}</p>
+                                            ) : isLoadingRecipes ? (
+                                                <p className="text-sm text-muted-foreground">Loading recipes...</p>
+                                            ) : filteredAvailableRecipes.length === 0 && !hasNextPage ? (
                                                 <p className="text-sm text-muted-foreground text-center py-8">
                                                     {searchQuery ? 'No recipes found matching your search' : 'No recipes available to add'}
                                                 </p>
@@ -175,7 +185,7 @@ export function MenuEditor({
                                                     <Card
                                                         key={recipe.id}
                                                         className="cursor-pointer hover:bg-accent transition-colors"
-                                                        onClick={() => addRecipe(recipe.id)}
+                                                        onClick={() => addRecipe(recipe)}
                                                     >
                                                         <CardContent className="p-4">
                                                             <div className="flex items-center gap-2 sm:gap-4">
@@ -185,6 +195,11 @@ export function MenuEditor({
                                                                         alt={recipe.name}
                                                                         className="h-12 w-12 shrink-0 rounded object-cover sm:h-16 sm:w-16"
                                                                     />
+                                                                )}
+                                                                {hasNextPage && (
+                                                                    <Button type="button" variant="outline" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+                                                                        {isFetchingNextPage ? 'Loading...' : 'Load more'}
+                                                                    </Button>
                                                                 )}
                                                                 <div className="min-w-0 flex-1">
                                                                     <h3 className="break-words font-medium">{recipe.name}</h3>
@@ -230,11 +245,11 @@ export function MenuEditor({
                             </Card>
                         ) : (
                             <div className="space-y-2">
-                                {selectedRecipes.map((recipe) => (
-                                    <Card key={recipe.id}>
+                                {selectedRecipes.map(({ id, recipe }) => (
+                                    <Card key={id}>
                                         <CardContent className="p-4">
                                             <div className="flex items-center gap-2 sm:gap-4">
-                                                {recipe.previewUrl && (
+                                                {recipe?.previewUrl && (
                                                     <img
                                                         src={recipe.previewUrl}
                                                         alt={recipe.name}
@@ -242,8 +257,8 @@ export function MenuEditor({
                                                     />
                                                 )}
                                                 <div className="min-w-0 flex-1">
-                                                    <h3 className="break-words font-medium sm:text-lg">{recipe.name}</h3>
-                                                    {recipe.tags.length > 0 && (
+                                                    <h3 className="break-words font-medium sm:text-lg">{recipe?.name ?? `Unavailable recipe (${id})`}</h3>
+                                                    {recipe && recipe.tags.length > 0 && (
                                                         <div className="flex flex-wrap gap-1 mt-1">
                                                             {recipe.tags.slice(0, 5).map((tag, i) => (
                                                                 <span
@@ -260,7 +275,7 @@ export function MenuEditor({
                                                             )}
                                                         </div>
                                                     )}
-                                                    {(recipe.prepTime || recipe.cookTime || recipe.totalTime || recipe.servings) && (
+                                                    {recipe && (recipe.prepTime || recipe.cookTime || recipe.totalTime || recipe.servings) && (
                                                         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-sm text-muted-foreground">
                                                             {recipe.prepTime && <span>Prep: {recipe.prepTime}</span>}
                                                             {recipe.cookTime && <span>Cook: {recipe.cookTime}</span>}
@@ -273,8 +288,8 @@ export function MenuEditor({
                                                     type="button"
                                                     variant="ghost"
                                                     size="sm"
-                                                    aria-label={`Remove ${recipe.name}`}
-                                                    onClick={() => removeRecipe(recipe.id)}
+                                                    aria-label={`Remove ${recipe?.name ?? `unavailable recipe ${id}`}`}
+                                                    onClick={() => removeRecipe(id)}
                                                 >
                                                     <X className="h-4 w-4" />
                                                 </Button>

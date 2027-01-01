@@ -1,7 +1,7 @@
 // API client for fetching data from the backend
 
 import type { Recipe, RecipeFilters, CreateRecipeInput, UpdateRecipeInput } from '@/types/recipe';
-import type { Menu } from '@/types/menu';
+import type { Menu, MenuWithRecipes } from '@/types/menu';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -30,6 +30,7 @@ export const recipeApi = {
     const params = new URLSearchParams();
     if (filters?.search) params.append('search', filters.search);
     if (filters?.tags) params.append('tags', filters.tags.join(','));
+    if (filters?.sourceKind) params.append('sourceKind', filters.sourceKind);
     if (filters?.sort) params.append('sort', filters.sort);
     if (filters?.page) params.append('page', filters.page.toString());
     if (filters?.limit) params.append('limit', filters.limit.toString());
@@ -75,11 +76,11 @@ export const recipeApi = {
 // Menu API
 export const menuApi = {
   list: async () => {
-    return fetchAPI<{ menus: Menu[]; total: number }>(`/api/menus`);
+    return fetchAPI<Menu[]>(`/api/menus`);
   },
 
   get: async (id: string) => {
-    return fetchAPI<Menu>(`/api/menus/${id}`);
+    return fetchAPI<MenuWithRecipes>(`/api/menus/${id}`);
   },
 
   create: async (data: Partial<Menu>) => {
