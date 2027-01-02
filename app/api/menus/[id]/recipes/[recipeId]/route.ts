@@ -4,7 +4,6 @@ import { NextRequest } from 'next/server';
 import { removeRecipeFromMenu } from '@/lib/services/menu-service';
 import {
   successResponse,
-  errorResponse,
   withErrorHandling,
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
@@ -27,14 +26,7 @@ export const DELETE = withErrorHandling(
     if (authError) return authError;
 
     const { id, recipeId } = await params;
-    try {
-      const menu = await removeRecipeFromMenu(id, recipeId);
-      return successResponse(menu);
-    } catch (error) {
-      if (error instanceof Error && error.message === 'Menu not found') {
-        return errorResponse('Not Found', `Menu with id '${id}' not found`, 404);
-      }
-      throw error;
-    }
+    const menu = await removeRecipeFromMenu(id, recipeId);
+    return successResponse(menu);
   }
 );

@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument } from '@/lib/db/nosql';
-import type { StoredDocument } from '@/lib/db/nosql';
 import type { Recipe } from '@/types/recipe';
+import type { TagCatalogMarker, TagDocument } from '@/types/tag';
 
-type TagDocument = StoredDocument & { name: string };
-type CatalogMarker = StoredDocument & { kind: 'initialized' };
 const markerId = '000000000000000000000000';
 
 function tagId(name: string): string {
@@ -32,7 +30,7 @@ export async function ensureTags(names: string[]): Promise<void> {
 }
 
 async function assertInitialized(): Promise<void> {
-  const marker = await getDocument<CatalogMarker>('Tag', markerId);
+  const marker = await getDocument<TagCatalogMarker>('Tag', markerId);
   if (marker?.kind !== 'initialized') throw new Error('Tag catalog has not been initialized');
 }
 
@@ -65,10 +63,10 @@ export async function backfillTags(): Promise<void> {
   const recipes = await listDocuments<Recipe>('Recipe');
   for (const recipe of recipes) await ensureTags(recipe.tags || []);
   try {
-    await createDocument<CatalogMarker>('Tag', { id: markerId, kind: 'initialized', createdAt: new Date() });
+    await createDocument<TagCatalogMarker>('Tag', { id: markerId, kind: 'initialized', createdAt: new Date() });
   } catch (error) {
     if ((error as { code?: number }).code !== 409) throw error;
-    const marker = await getDocument<CatalogMarker>('Tag', markerId);
+    const marker = await getDocument<TagCatalogMarker>('Tag', markerId);
     if (marker?.kind !== 'initialized') throw new Error('Invalid tag catalog marker');
   }
 }

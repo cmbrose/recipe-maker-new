@@ -79,14 +79,20 @@ return {
 };
 ```
 
-For errors, include `isError: true`:
+For expected domain errors, include `isError: true` and a stable `code`.
+Unexpected service failures should be thrown so the MCP server handles them
+as failures instead of returning a success-shaped fallback.
 
 ```typescript
 return {
   content: [
     {
       type: 'text',
-      text: JSON.stringify({ error: 'Error message' }, null, 2),
+      text: JSON.stringify({
+        error: 'Recipe not found',
+        code: 'recipe_not_found',
+        details: { id: '507f1f77bcf86cd799439011' },
+      }, null, 2),
     },
   ],
   isError: true,

@@ -2,9 +2,8 @@
 
 import { use } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MenuEditor, MenuFormValues } from '@/components/menus/MenuEditor';
-import { menuApi } from '@/lib/api/client';
+import { useMenu, useUpdateMenu, useDeleteMenu } from '@/lib/hooks/useMenus';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,49 +15,31 @@ interface PageProps {
 export default function EditMenuPage({ params }: PageProps) {
     const { id } = use(params);
     const router = useRouter();
-    const queryClient = useQueryClient();
+    const { data: menu, isLoading: isLoadingMenu } = useMenu(id);
+    const updateMutation = useUpdateMenu();
+    const deleteMutation = useDeleteMenu();
 
-    // Fetch the menu
-    const { data: menu, isLoading: isLoadingMenu } = useQuery({
-        queryKey: ['menus', id],
-        queryFn: () => menuApi.get(id),
-    });
-
-    // Update mutation
-    const updateMutation = useMutation({
-        mutationFn: (data: MenuFormValues) => {
-            return menuApi.update(id, {
-                name: data.name,
-                recipeIds: data.recipeIds || [],
-            });
-        },
-        onSuccess: (updatedMenu) => {
-            queryClient.setQueryData(['menus', id], updatedMenu);
-            queryClient.invalidateQueries({ queryKey: ['menus'] });
-
+    const save = async (data: MenuFormValues) => {
+        try {
+            await updateMutation.mutateAsync({ id, data: { name: data.name, recipeIds: data.recipeIds || [] } });
             toast.success('Menu updated successfully!');
-
             router.push(`/menus/${id}`);
-        },
-        onError: (error: Error) => {
-            toast.error(`Failed to update menu: ${error.message}`);
-        },
-    });
+        } catch (error) {
+            toast.error(`Failed to update menu: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            throw error;
+        }
+    };
 
-    // Delete mutation
-    const deleteMutation = useMutation({
-        mutationFn: () => menuApi.delete(id),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['menus'] });
-
+    const remove = async () => {
+        try {
+            await deleteMutation.mutateAsync(id);
             toast.success('Menu deleted successfully!');
-
             router.push('/menus');
-        },
-        onError: (error: Error) => {
-            toast.error(`Failed to delete menu: ${error.message}`);
-        },
-    });
+        } catch (error) {
+            toast.error(`Failed to delete menu: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            throw error;
+        }
+    };
 
     if (isLoadingMenu) {
         return (
@@ -96,12 +77,8 @@ export default function EditMenuPage({ params }: PageProps) {
                 <MenuEditor
                     menu={menu}
                     recipes={menu.recipes}
-                    onSave={async (data) => {
-                        await updateMutation.mutateAsync(data);
-                    }}
-                    onDelete={async () => {
-                        await deleteMutation.mutateAsync();
-                    }}
+                    onSave={save}
+                    onDelete={remove}
                     isLoading={updateMutation.isPending || deleteMutation.isPending}
                 />
             </div>

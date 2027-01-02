@@ -1,6 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { AzureCliCredential, ManagedIdentityCredential } from '@azure/identity';
 import { CosmosClient, type Container, type SqlQuerySpec } from '@azure/cosmos';
+import type { Recipe } from '@/types/recipe';
+import type { Menu } from '@/types/menu';
+import type { AllowedUser } from '@/types/user';
+import type { TagCatalogMarker, TagDocument } from '@/types/tag';
 
 export const documentCollections = {
   recipe: 'Recipe',
@@ -10,6 +14,11 @@ export const documentCollections = {
 } as const;
 export type Collection = (typeof documentCollections)[keyof typeof documentCollections];
 export type StoredDocument = { id: string; createdAt: Date; updatedAt?: Date; lastViewed?: Date | null };
+type CollectionFor<T extends StoredDocument> =
+  T extends Recipe ? 'Recipe' :
+  T extends Menu ? 'Menu' :
+  T extends AllowedUser ? 'AllowedUser' :
+  T extends TagDocument | TagCatalogMarker ? 'Tag' : never;
 type WireDocument = Omit<StoredDocument, 'createdAt' | 'updatedAt' | 'lastViewed'> & {
   createdAt: string; updatedAt?: string; lastViewed?: string | null;
   [key: string]: unknown;
@@ -64,12 +73,12 @@ export function normalizeId(id: string): string {
   return id.toLowerCase();
 }
 
-export async function listDocuments<T extends StoredDocument>(name: Collection, query: SqlQuerySpec = { query: 'SELECT * FROM c' }): Promise<T[]> {
+export async function listDocuments<T extends StoredDocument>(name: CollectionFor<T>, query: SqlQuerySpec = { query: 'SELECT * FROM c' }): Promise<T[]> {
   const { resources } = await container(name).items.query<WireDocument>(query).fetchAll();
   return resources.map(decode<T>);
 }
 
-export async function getDocument<T extends StoredDocument>(name: Collection, id: string): Promise<T | null> {
+export async function getDocument<T extends StoredDocument>(name: CollectionFor<T>, id: string): Promise<T | null> {
   id = normalizeId(id);
   try {
     const { resource } = await container(name).item(id, id).read<WireDocument>();
@@ -80,7 +89,7 @@ export async function getDocument<T extends StoredDocument>(name: Collection, id
   }
 }
 
-export async function createDocument<T extends StoredDocument>(name: Collection, value: T): Promise<void> {
+export async function createDocument<T extends StoredDocument>(name: CollectionFor<T>, value: T): Promise<void> {
   if (normalizeId(value.id) !== value.id) throw new Error('Document ID must be lowercase');
   await container(name).items.create(encode(value));
 }
@@ -95,7 +104,7 @@ export async function deleteDocument(name: Collection, id: string): Promise<void
 }
 
 export async function mutateDocument<T extends StoredDocument>(
-  name: Collection, id: string, mutate: (doc: T) => T | Promise<T>,
+  name: CollectionFor<T>, id: string, mutate: (doc: T) => T | Promise<T>,
 ): Promise<T | null> {
   id = normalizeId(id);
   const item = container(name).item(id, id);

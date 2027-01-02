@@ -7,7 +7,14 @@ request bodies; supply a valid session cookie when running them.
 
 All responses follow a standard format:
 - Success: `{ "data": <response_data> }`
-- Error: `{ "error": "<error_type>", "message": "<error_message>", "details": <optional_details> }`
+- Error: `{ "error": "<error_type>", "message": "<error_message>", "code": "<stable_error_code>", "details": <optional_details> }`
+
+Recipe and menu names must contain non-whitespace text and be at most 200
+characters. Recipes require at least one non-empty ingredient and direction;
+an update cannot clear either required collection.
+For optional URL fields, send an empty string to clear the value.
+Menu recipe IDs must be 24-character hexadecimal document IDs and unique
+without regard to letter case.
 
 ---
 
@@ -20,7 +27,8 @@ List all recipes with optional filtering, sorting, and pagination.
 
 **Query Parameters:**
 - `search` (string) - Search recipes by name (case-insensitive)
-- `tags` (string) - Comma-separated list of tags (AND logic)
+- `tags` (string, repeatable) - Comma-separated list of tags (AND logic)
+- `tag` (string, repeatable) - A literal tag, including any commas; combined with `tags` using AND logic
 - `sourceKind` (string) - Filter by source: `url` or `manual`
 - `sort` (string) - Sort field and direction:
   - `name-asc` | `name-desc`
@@ -168,6 +176,12 @@ curl -X PUT "http://localhost:3000/api/recipes/507f1f77bcf86cd799439011" \
 **DELETE** `/recipes/:id`
 
 Delete a recipe permanently.
+
+Existing menu references are intentionally retained. Menu responses keep the
+deleted recipe's ID in `recipeIds` but omit it from the populated `recipes`
+list; the UI presents it as unavailable and allows users to remove it. Menu
+create/add operations cannot introduce a reference to a recipe that does not
+exist, and menu updates may retain only missing IDs that were already present.
 
 **Example:**
 ```bash
@@ -472,6 +486,9 @@ curl -X DELETE "http://localhost:3000/api/menus/MENU_ID/recipes/RECIPE_ID"
 **PUT** `/menus/:id/recipes`
 
 Reorder recipes in a menu.
+The list must contain at least one unique, valid recipe ID. Use the clear-menu
+endpoint to remove all recipes. Existing references to deleted recipes may be
+included when reordering that menu.
 
 **Request Body:**
 ```json
@@ -521,6 +538,7 @@ curl -X POST "http://localhost:3000/api/menus/MENU_ID/clear"
 {
   "error": "Validation Error",
   "message": "Invalid request data",
+  "code": "validation_error",
   "details": [
     {
       "field": "name",
@@ -534,7 +552,8 @@ curl -X POST "http://localhost:3000/api/menus/MENU_ID/clear"
 ```json
 {
   "error": "Not Found",
-  "message": "Recipe with id '123' not found"
+  "message": "Recipe with id '123' not found",
+  "code": "recipe_not_found"
 }
 ```
 
@@ -543,8 +562,21 @@ curl -X POST "http://localhost:3000/api/menus/MENU_ID/clear"
 {
   "error": "Duplicate Recipe",
   "message": "A recipe from this URL already exists",
+  "code": "duplicate_recipe_source",
   "details": {
     "recipeId": "507f1f77bcf86cd799439011"
+  }
+}
+```
+
+### Referenced Recipe Not Found (404)
+```json
+{
+  "error": "Not Found",
+  "message": "Recipe with id '123' not found",
+  "code": "menu_recipe_not_found",
+  "details": {
+    "recipeId": "123"
   }
 }
 ```

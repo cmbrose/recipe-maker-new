@@ -10,7 +10,7 @@ import { useInfiniteRecipes, recipeKeys } from '@/lib/hooks/useRecipes';
 import { Button } from '@/components/ui/button';
 import { AuthButton } from '@/components/auth/AuthButton';
 import { Plus, Link as LinkIcon } from 'lucide-react';
-import { parseTagsFromUrl } from '@/lib/utils/tag-url';
+import { parseRecipePageFilters, serializeRecipeFilters } from '@/lib/utils/recipe-filters';
 import type { RecipeFilters } from '@/types/recipe';
 
 function RecipesContent() {
@@ -42,32 +42,20 @@ function RecipesContent() {
 
   // Parse URL parameters and set initial filters
   useEffect(() => {
-    const tagsFromUrl = parseTagsFromUrl(searchParams);
-    const searchFromUrl = searchParams.get('search');
-    const sortFromUrl = searchParams.get('sort') as RecipeFilters['sort'];
-
     // eslint-disable-next-line react-hooks/set-state-in-effect -- syncs state from the URL
-    setFilters({
-      tags: tagsFromUrl.length > 0 ? tagsFromUrl : undefined,
-      search: searchFromUrl || undefined,
-      sort: sortFromUrl || 'viewed-desc', // Default to recently viewed
-    });
+    setFilters(parseRecipePageFilters(searchParams));
   }, [searchParams]);
 
   // Update URL when filters change
   const handleFiltersChange = (newFilters: RecipeFilters) => {
     setFilters(newFilters);
 
-    const params = new URLSearchParams();
-    if (newFilters.search) {
-      params.set('search', newFilters.search);
-    }
-    if (newFilters.tags && newFilters.tags.length > 0) {
-      newFilters.tags.forEach(tag => params.append('tags', tag));
-    }
-    if (newFilters.sort && newFilters.sort !== 'viewed-desc') {
-      params.set('sort', newFilters.sort);
-    }
+    const params = serializeRecipeFilters({
+      ...newFilters,
+      sort: newFilters.sort === 'viewed-desc' ? undefined : newFilters.sort,
+      page: undefined,
+      limit: undefined,
+    });
 
     const newUrl = params.toString()
       ? `${pathname}?${params.toString()}`

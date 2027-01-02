@@ -14,12 +14,14 @@ beforeEach(() => {
   jest.mocked(requireAuth).mockResolvedValue(null);
 });
 
+const id = 'a'.repeat(24);
+
 it('uses the URL id, not a conflicting body id, for menu updates', async () => {
-  const request = new NextRequest('https://example.com/api/menus/target', {
-    method: 'PUT', body: JSON.stringify({ id: 'other', name: 'Menu' }),
+  const request = new NextRequest(`https://example.com/api/menus/${id}`, {
+    method: 'PUT', body: JSON.stringify({ id: 'b'.repeat(24), name: 'Menu' }),
   });
-  expect((await PUT(request, { params: Promise.resolve({ id: 'target' }) })).status).toBe(200);
-  expect(updateMenu).toHaveBeenCalledWith({ id: 'target', name: 'Menu' });
+  expect((await PUT(request, { params: Promise.resolve({ id }) })).status).toBe(200);
+  expect(updateMenu).toHaveBeenCalledWith({ id, name: 'Menu' });
 });
 
 it('rejects malformed JSON without calling a service', async () => {

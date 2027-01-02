@@ -29,6 +29,17 @@ it('registers tags before creating a recipe and aborts on catalog errors', async
   expect(jest.mocked(ensureTags).mock.invocationCallOrder[1]).toBeLessThan(jest.mocked(createDocument).mock.invocationCallOrder[0]);
 });
 
+it('validates recipe writes before registering tags or mutating storage', async () => {
+  await expect(createRecipe({ ...recipe, name: '' })).rejects.toMatchObject({ name: 'ZodError' });
+  expect(ensureTags).not.toHaveBeenCalled();
+  expect(createDocument).not.toHaveBeenCalled();
+  await expect(updateRecipe({ id: recipe.id, tags: ['valid'] }, {
+    tagUpdates: [{ index: -1, value: 'invalid' }],
+  })).rejects.toMatchObject({ name: 'ZodError' });
+  expect(mutateDocument).not.toHaveBeenCalled();
+  expect(ensureTags).not.toHaveBeenCalled();
+});
+
 it('reapplies indexed changes to the latest document on an optimistic retry', async () => {
   jest.mocked(mutateDocument).mockImplementation(async (_collection, _id, mutate) => {
     await mutate(recipe);
@@ -83,5 +94,5 @@ it('converts JSON update timestamps to Dates for the service and storage', async
   jest.mocked(mutateDocument).mockImplementation(async (_collection, _id, mutate) => mutate(recipe));
   const updated = await updateRecipe({ id: recipe.id, lastViewed: '2024-06-01T12:00:00.000Z' });
   expect(updated.lastViewed).toEqual(new Date('2024-06-01T12:00:00.000Z'));
-  await expect(updateRecipe({ id: recipe.id, lastViewed: 'not-a-date' })).rejects.toThrow('Invalid lastViewed date');
+  await expect(updateRecipe({ id: recipe.id, lastViewed: 'not-a-date' })).rejects.toMatchObject({ name: 'ZodError' });
 });
