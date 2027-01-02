@@ -99,6 +99,10 @@ it('selects suggested tags with keyboard and mouse and saves them', async () => 
   render(<RecipeEditor recipe={existingRecipe} onSave={onSave} />);
   const input = screen.getByRole('combobox', { name: 'Add a tag' });
   fireEvent.focus(input);
+  expect(screen.queryByRole('link', { name: 'View all tags' })).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { value: 'no matches' } });
+  expect(screen.queryByRole('listbox', { name: 'Tag suggestions' })).not.toBeInTheDocument();
+  expect(input).toHaveAttribute('aria-expanded', 'false');
   fireEvent.change(input, { target: { value: 'din' } });
   expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['dinner']);
   fireEvent.keyDown(input, { key: 'ArrowDown' });

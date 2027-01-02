@@ -110,6 +110,7 @@ export function RecipeSearch({ filters, onFiltersChange }: RecipeSearchProps) {
             onChange={setNewTag}
             onCommit={addTag}
             selected={filters.tags || []}
+            showTagManagement
             onEmptyBackspace={removeLastTag}
             className="w-full min-w-[100px] border-none bg-transparent text-base outline-none placeholder:text-muted-foreground"
           />

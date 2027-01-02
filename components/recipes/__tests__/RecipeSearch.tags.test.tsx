@@ -20,6 +20,7 @@ it('filters suggestions, selects with mouse and keyboard, and removes tags', () 
   render(<Search />);
   const input = screen.getByRole('combobox', { name: 'Add tags to filter' });
   fireEvent.focus(input);
+  expect(screen.getByRole('link', { name: 'View all tags' })).toHaveAttribute('href', '/tags');
   fireEvent.change(input, { target: { value: 'de' } });
   expect(within(screen.getByRole('listbox')).getAllByRole('option').map(option => option.textContent)).toEqual(['dessert']);
   fireEvent.pointerDown(screen.getByRole('option', { name: 'dessert' }), { pointerType: 'touch' });

@@ -11,7 +11,7 @@ jest.mock('@/lib/hooks/useRecipes', () => ({ useTags: () => mockUseTags() }));
 
 function Example({ onCommit }: { onCommit: (value: string) => void }) {
   const [value, setValue] = useState('');
-  return <TagAutocomplete value={value} onChange={setValue} onCommit={onCommit} selected={[]} label="Tags" placeholder="Tags" />;
+  return <TagAutocomplete value={value} onChange={setValue} onCommit={onCommit} selected={[]} label="Tags" placeholder="Tags" showTagManagement />;
 }
 
 beforeEach(() => mockUseTags.mockReturnValue({ data: ['Dinner', 'dips', 'dessert'], isError: false }));

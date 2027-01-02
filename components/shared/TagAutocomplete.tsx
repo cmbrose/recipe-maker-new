@@ -14,9 +14,10 @@ interface TagAutocompleteProps {
   className?: string;
   inputRef?: Ref<HTMLInputElement>;
   onEmptyBackspace?: () => void;
+  showTagManagement?: boolean;
 }
 
-export function TagAutocomplete({ value, onChange, onCommit, selected, label, placeholder, className, inputRef, onEmptyBackspace }: TagAutocompleteProps) {
+export function TagAutocomplete({ value, onChange, onCommit, selected, label, placeholder, className, inputRef, onEmptyBackspace, showTagManagement = false }: TagAutocompleteProps) {
   const { data: tags, isError } = useTags();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -24,7 +25,7 @@ export function TagAutocomplete({ value, onChange, onCommit, selected, label, pl
   const suggestions = (tags ?? []).filter(tag =>
     !selected.includes(tag) && tag.toLocaleLowerCase().includes(value.trim().toLocaleLowerCase())
   );
-  const visible = open;
+  const visible = open && (suggestions.length > 0 || showTagManagement);
   const activeIndex = active < suggestions.length ? active : -1;
 
   const commit = (tag: string) => {
@@ -106,14 +107,14 @@ export function TagAutocomplete({ value, onChange, onCommit, selected, label, pl
               </li>
             ))}
           </ul>
-          <Link
+          {showTagManagement && <Link
             href="/tags"
             className="block border-t px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent"
             onPointerDown={event => event.preventDefault()}
             onMouseDown={event => event.preventDefault()}
           >
             View all tags
-          </Link>
+          </Link>}
         </div>
       )}
       {isError && <p role="status" className="text-sm text-destructive">Tag suggestions are unavailable.</p>}
