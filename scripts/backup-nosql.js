@@ -18,7 +18,7 @@ async function snapshot(db, name) {
   const { resources } = await db.container(name).items.query('SELECT * FROM c').fetchAll();
   for (const doc of resources) for (const key of systemFields) delete doc[key];
   resources.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  if (resources.some((doc, index) => typeof doc.id !== 'string' || (index && doc.id === resources[index - 1].id))) {
+  if (resources.some((doc, index) => typeof doc.id !== 'string' || !/^[a-f0-9]{24}$/.test(doc.id) || (index && doc.id === resources[index - 1].id))) {
     throw new Error('Invalid or duplicate document ID');
   }
   return { content: `${JSON.stringify(canonicalize(resources))}\n`, count: resources.length };
