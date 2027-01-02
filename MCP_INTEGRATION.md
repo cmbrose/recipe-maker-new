@@ -20,6 +20,11 @@ updates. Clients receive the complete argument schemas through `tools/list`.
 Create and update responses link to the recipe on the configured MCP resource
 origin, so a staging deployment returns staging links rather than production links.
 
+The recipe write tools recommend calling `list_tags` before choosing tags.
+Reuse suitable catalog names exactly, including casing, and add a new tag
+only if it provides a useful category not already covered. This is guidance,
+not a restriction on creating new tags.
+
 `list_tags` takes no arguments and returns `{ "tags": [...] }`, including
 unused tags. `delete_tag` takes `{ "tag": "dinner" }` and returns
 `{ "success": true }` on success. It removes the exact, case-sensitive name

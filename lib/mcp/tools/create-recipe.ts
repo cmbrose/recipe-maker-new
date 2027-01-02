@@ -32,7 +32,7 @@ const createRecipeSchema = CreateRecipeInputSchema.extend({
   previewUrl: HttpUrlSchema.optional().describe('Optional URL to a preview image'),
   source: HttpUrlSchema.optional().describe('Optional source URL if recipe came from a website'),
   sourceKind: SourceKindSchema.default('manual').describe('Source type: "url" if from a website, "manual" if created manually'),
-  tags: RecipeTagsSchema.optional().default([]).describe('Optional list of tags for categorization'),
+  tags: RecipeTagsSchema.optional().default([]).describe('Optional tags for categorization. Use exact names from list_tags when a suitable tag exists; omit tags if none are useful.'),
   notes: RecipeNotesSchema.optional().default([]).describe('Optional notes about the recipe'),
 });
 
@@ -40,7 +40,9 @@ const createRecipeSchema = CreateRecipeInputSchema.extend({
 export const createRecipeTool: MCPTool<typeof createRecipeSchema> = {
   name: 'create_recipe',
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  description: 'Create a new recipe. Requires authentication. Returns the created recipe with its assigned ID.',
+  description: 'Create a new recipe and return its assigned ID. Requires authentication. ' +
+    'Before choosing tags, call list_tags and reuse the exact spelling and casing of suitable existing tags. ' +
+    'Avoid near duplicates and speculative tags; create a new tag only when it adds a useful category not already covered.',
   inputSchema: createRecipeSchema,
   handler: async (args) => {
     const urlForRecipe = recipeBrowserUrlBuilder();
