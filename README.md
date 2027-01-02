@@ -9,8 +9,8 @@ A modern recipe organization and meal planning application built with TypeScript
 - 🏷️ **Tag-Based Organization**: Categorize and filter recipes with tags
 - 📋 **Menu Planning**: Create meal plans and collections of recipes
 - 🔍 **Advanced Search**: Find recipes with powerful query syntax
-- 🔐 **Google OAuth Authentication**: Secure authentication for write operations
-- ⚡ **Real-time Updates**: Collaborative editing with live updates (planned)
+- 🔐 **Google OAuth Authentication**: Allowlisted write access
+- 🔌 **MCP**: OAuth-protected recipe tools for compatible clients
 - 📱 **Responsive Design**: Works seamlessly on desktop and mobile
 
 ## Tech Stack
@@ -19,8 +19,8 @@ A modern recipe organization and meal planning application built with TypeScript
 - **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript 5
 - **Styling**: Tailwind CSS 4
-- **State Management**: TanStack Query (React Query) - planned
-- **UI Components**: shadcn/ui - planned
+- **State Management**: TanStack Query (React Query)
+- **UI Components**: shadcn/ui-style components
 
 ### Backend
 - **Runtime**: Node.js 26+
@@ -33,8 +33,8 @@ A modern recipe organization and meal planning application built with TypeScript
 - **Development**: Separate Azure Cosmos DB NoSQL account with Entra access
 
 ### Hosting
-- **Deployment**: Azure Static Web Apps (planned)
-- **CI/CD**: GitHub Actions (planned)
+- **Deployment**: Azure Container Apps, using a standalone Node.js image
+- **CI/CD**: GitHub Actions
 
 ## Project Structure
 
@@ -58,14 +58,14 @@ recipe-maker/
 
 ### Prerequisites
 
-- Node.js 26+ and pnpm
+- Node.js 26+ and pnpm 11.29.1 (see `.nvmrc` and `package.json`)
 - A separate Azure Cosmos DB NoSQL development account, Azure CLI and an Entra identity with database-scoped data access
 
 ### Installation
 
 1. Install dependencies:
    ```bash
-   pnpm install
+   pnpm install --frozen-lockfile
    ```
 
 2. Set up environment variables:
@@ -83,6 +83,9 @@ recipe-maker/
    Run `az login` with an identity granted data-plane access to the development
    database. Provision the `Recipe`, `Menu`, and `AllowedUser` containers with
    `/id` partition keys. Never use production as a development database.
+   Configure Google OAuth and add a development allowlist entry as described in
+   [GOOGLE_OAUTH_SETUP.md](GOOGLE_OAUTH_SETUP.md). CLI scripts load `.env`,
+   not `.env.local`; environment variables already set in the shell take precedence.
 
 ### Development
 
@@ -135,6 +138,9 @@ it and add it again after the updated app is deployed.
 - `pnpm build` - Build for production
 - `pnpm start` - Start production server
 - `pnpm lint` - Run ESLint
+- `pnpm test`, `pnpm test:watch` - Run Jest tests, once or in watch mode
+- `pnpm db:seed` - Add sample recipes to a development account; requires
+  `ALLOW_DEV_SEED=true` and `COSMOS_IDENTITY_MODE=developer`
 - `pnpm user:list`, `pnpm user:add`, `pnpm user:remove` - Manage the selected database's allowlist
 
 ## Database Setup
@@ -145,7 +151,9 @@ verification and recovery limitations.
 
 ## Authentication Setup
 
-The application uses Google OAuth for authentication. Write operations (create, update, delete) require authentication, while read operations are public.
+The application uses Google OAuth for web authentication. Recipe and menu reads
+are public; writes require a current session and an email still on the allowlist.
+MCP has separate OAuth authentication, including for reads.
 
 ### Quick Setup
 
@@ -185,10 +193,11 @@ Create a shortcut in the Shortcuts app:
 
 Share a supported recipe page to the shortcut. The import page displays the URL; sign in with an allowlisted Google account if prompted, review the URL, then tap **Import Recipe**. Opening the link or signing in does not import anything by itself. The shortcut opens a page instead of making an unauthenticated API request.
 
-## Supported Recipe Sites (Planned)
+## Supported Recipe Sites
 
-The app will be able to automatically scrape recipes from:
+URL imports support:
 
+- AllRecipes
 - Budget Bytes
 - Skinny Taste
 - Half Baked Harvest
@@ -208,97 +217,28 @@ The app will be able to automatically scrape recipes from:
 - API request bodies are limited to 1 MiB, including streamed requests.
 - Web sign-in requires a verified Google email; the allowlist is rechecked on
   every write. Sessions expire seven days after sign-in, so the phone shortcut
-  may require signing in again weekly. Existing sessions must sign in again.
+  may require signing in again weekly. Sessions issued before the current
+  sign-in timestamp policy must sign in again.
 - Crawlers are refused, `robots.txt` disallows everything and responses are marked `noindex`.
 - Each request is logged as a JSON line. In Log Analytics:
   `ContainerAppConsoleLogs_CL | extend r = parse_json(Log_s) | where r.type == "request"`
 
-## API Endpoints (Planned)
-
-### Recipes
-
-- `GET /api/recipes` - List recipes with filtering and pagination
-- `GET /api/recipes/:id` - Get single recipe
-- `POST /api/recipes` - Create manual recipe
-- `POST /api/recipes/from-url` - Create recipe from URL
-- `PUT /api/recipes/:id` - Update recipe
-- `DELETE /api/recipes/:id` - Delete recipe
-
-### Menus
-
-- `GET /api/menus` - List all menus
-- `GET /api/menus/:id` - Get single menu
-- `POST /api/menus` - Create menu
-- `PUT /api/menus/:id` - Update menu
-- `DELETE /api/menus/:id` - Delete menu
-- `POST /api/menus/:id/recipes` - Add recipe to menu
-- `DELETE /api/menus/:id/recipes/:recipeId` - Remove recipe from menu
-
-## Development Roadmap
-
-See [../REWRITE_PLAN.md](../REWRITE_PLAN.md) for the complete migration plan.
-
-### Phase 1: Foundation ✅ (Current)
-- [x] Next.js project setup
-- [x] Cosmos DB configuration
-- [x] TypeScript type definitions
-- [x] Project structure
-
-### Phase 2: Data Layer (Next)
-- [ ] Repository services
-- [ ] Filtering and sorting logic
-- [ ] Unit tests
-
-### Phase 3: REST API
-- [ ] Recipe endpoints
-- [ ] Menu endpoints
-- [ ] Query parser
-- [ ] Validation with Zod
-
-### Phase 4: Recipe Scraping
-- [ ] Scraper infrastructure
-- [ ] Port 8 site-specific parsers
-- [ ] Background job processing
-
-### Phase 5-6: Frontend
-- [ ] UI components
-- [ ] Recipe browsing and editing
-- [ ] Menu management
-- [ ] Search and filtering
-
-### Phase 7: Real-time Updates
-- [ ] Socket.io integration
-- [ ] Live collaborative editing
-
-### Phase 8-10: Production
-- [ ] Data migration from old app
-- [ ] Testing and optimization
-- [ ] Deployment to Azure
-
-## Testing (Planned)
+## Testing
 
 ```bash
-pnpm test          # Unit tests
-pnpm test:e2e      # End-to-end tests
+pnpm test
+pnpm lint
+pnpm exec next typegen && pnpm exec tsc --noEmit
 ```
 
-## Migration Notes
+## Reference
 
-This is a complete rewrite of the original `recipe-maker-rails` application. Key improvements:
-
-- **Full TypeScript**: Type safety across the entire stack
-- **Modern Stack**: Next.js 16 with App Router instead of Rails + Webpacker
-- **Serverless Database**: Cosmos DB for NoSQL
-- **Simplified Hosting**: Azure Static Web Apps instead of Kubernetes
-- **60-70% Cost Reduction**: More efficient infrastructure
-- **Latest React**: React 19 with Server Components
-
-For detailed migration documentation, see [../REWRITE_PLAN.md](../REWRITE_PLAN.md).
-
-## Contributing
-
-This is a personal project being migrated from a Rails/React monolith. Contributions welcome after initial rewrite is complete.
+- [REST API](API_DOCUMENTATION.md)
+- [Google sign-in and allowlist](GOOGLE_OAUTH_SETUP.md)
+- [MCP integration](MCP_INTEGRATION.md)
+- [Production deployment](PRODUCTION_DEPLOYMENT.md)
+- [Operations scripts and backup](scripts/README.md)
 
 ## License
 
-See [../LICENSE](../LICENSE) file.
+See [LICENSE](LICENSE).
