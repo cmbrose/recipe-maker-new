@@ -50,3 +50,9 @@ it('retries conditional updates and preserves unknown stored fields', async () =
     { accessCondition: { type: 'IfMatch', condition: 'etag' } },
   );
 });
+
+it('propagates failures from asynchronous mutators rather than treating them as missing documents', async () => {
+  mockRead.mockResolvedValue({ resource: stored, headers: { etag: 'etag' } });
+  await expect(mutateDocument('Recipe', id, async () => { throw { code: 404 }; })).rejects.toEqual({ code: 404 });
+  expect(mockReplace).not.toHaveBeenCalled();
+});

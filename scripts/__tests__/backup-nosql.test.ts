@@ -1,4 +1,4 @@
-import { canonicalize, checksum, snapshot } from '../backup-nosql';
+import { canonicalize, checksum, snapshot, names } from '../backup-nosql';
 import { validateRestore } from '../restore-nosql-backup';
 
 type RecipeFixture = {
@@ -22,6 +22,7 @@ const recipeB: RecipeFixture = {
 };
 
 it('produces stable canonical JSON while preserving ingredient array order', () => {
+  expect(names).toContain('Tag');
   expect(canonicalize({ z: 1, a: [recipeA, recipeB] })).toEqual({
     a: [recipeA, recipeB],
     z: 1,

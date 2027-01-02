@@ -1,5 +1,5 @@
 import { checksum } from '../backup-nosql';
-import { insertVerified, pendingRecords, verifyBackup } from '../restore-nosql-backup';
+import { backupCollections, insertVerified, pendingRecords, verifyBackup } from '../restore-nosql-backup';
 
 type RecipeFixture = {
   id: string;
@@ -26,6 +26,11 @@ const recipeB: RecipeFixture = {
   sourceKind: 'url',
   tags: ['side'],
 };
+
+it('restores tag catalog when present and supports legacy manifests', () => {
+  expect(backupCollections({ collections: {} })).toEqual(['Recipe', 'Menu', 'AllowedUser']);
+  expect(backupCollections({ collections: { Tag: { count: 1 } } })).toEqual(['Recipe', 'Menu', 'AllowedUser', 'Tag']);
+});
 
 it('resumes a restore only when existing recipe documents exactly match source records', () => {
   expect(pendingRecords([recipeA, recipeB], [

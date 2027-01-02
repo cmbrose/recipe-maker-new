@@ -53,6 +53,12 @@ async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> 
 
 // Recipe API
 export const recipeApi = {
+  getTags: () => fetchAPI<string[]>('/api/recipes/tags'),
+  deleteTag: (tag: string) => fetchAPI<{ success: boolean }>('/api/recipes/tags', {
+    method: 'DELETE',
+    body: JSON.stringify({ tag }),
+  }),
+
   list: async (filters?: RecipeFilters): Promise<RecipeListResult> => {
     const params = serializeRecipeFilters(filters);
     const query = params.toString();

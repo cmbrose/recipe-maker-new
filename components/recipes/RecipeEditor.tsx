@@ -28,6 +28,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import type { Recipe } from '@/types/recipe';
+import { TagAutocomplete } from '@/components/shared/TagAutocomplete';
 
 type StringListName = 'directions' | 'notes' | `ingredientGroups.${number}.ingredients`;
 
@@ -193,17 +194,17 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
         }
     };
 
-    const addTag = () => {
-        const trimmed = tagInput.trim();
+    const addTag = (value: string) => {
+        const trimmed = value.trim();
         if (trimmed && !form.getValues('tags').includes(trimmed)) {
-            form.setValue('tags', [...form.getValues('tags'), trimmed]);
-            setTagInput('');
+            form.setValue('tags', [...form.getValues('tags'), trimmed], { shouldDirty: true });
         }
+        setTagInput('');
     };
 
     const removeTag = (index: number) => {
         const tags = form.getValues('tags');
-        form.setValue('tags', tags.filter((_, i) => i !== index));
+        form.setValue('tags', tags.filter((_, i) => i !== index), { shouldDirty: true });
     };
 
 
@@ -432,18 +433,16 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                     <div className="space-y-4">
                         <h2 className="text-2xl font-bold">Tags</h2>
                         <div className="flex gap-2">
-                            <Input
+                            <TagAutocomplete
+                                label="Add a tag"
                                 placeholder="Add a tag (e.g., dinner, dessert, quick)"
                                 value={tagInput}
-                                onChange={(e) => setTagInput(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                        e.preventDefault();
-                                        addTag();
-                                    }
-                                }}
+                                onChange={setTagInput}
+                                onCommit={addTag}
+                                selected={tags}
+                                className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
-                            <Button type="button" onClick={addTag} variant="outline">
+                            <Button type="button" onClick={() => addTag(tagInput)} variant="outline">
                                 Add
                             </Button>
                         </div>
@@ -457,6 +456,7 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                                         {tag}
                                         <button
                                             type="button"
+                                            aria-label={`Remove ${tag} tag`}
                                             onClick={() => removeTag(index)}
                                             className="hover:text-primary/70"
                                         >

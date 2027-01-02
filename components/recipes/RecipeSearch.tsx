@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { X, ArrowUpDown, Search, Tag, Trash2 } from 'lucide-react';
 import type { RecipeFilters } from '@/types/recipe';
+import { TagAutocomplete } from '@/components/shared/TagAutocomplete';
 
 interface RecipeSearchProps {
   filters: RecipeFilters;
@@ -25,25 +26,21 @@ export function RecipeSearch({ filters, onFiltersChange }: RecipeSearchProps) {
     setTimeout(() => tagInputRef.current?.focus(), 0);
   };
 
-  const addTag = () => {
-    if (!newTag.trim()) return;
+  const addTag = (value: string) => {
+    if (!value.trim()) return;
 
     const currentTags = filters.tags || [];
-    if (!currentTags.includes(newTag.trim())) {
+    if (!currentTags.includes(value.trim())) {
       onFiltersChange({
         ...filters,
-        tags: [...currentTags, newTag.trim()]
+        tags: [...currentTags, value.trim()]
       });
     }
     setNewTag('');
   };
 
-  const handleTagInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addTag();
-    } else if (e.key === 'Backspace' && !newTag.trim() && filters.tags && filters.tags.length > 0) {
-      // Delete last tag if input is empty and user hits backspace
+  const removeLastTag = () => {
+    if (filters.tags && filters.tags.length > 0) {
       const newTags = filters.tags.slice(0, -1);
       onFiltersChange({
         ...filters,
@@ -105,15 +102,16 @@ export function RecipeSearch({ filters, onFiltersChange }: RecipeSearchProps) {
           ))}
 
           {/* Tag Input */}
-          <input
-            ref={tagInputRef}
-            type="text"
-            aria-label="Add tags to filter"
+          <TagAutocomplete
+            inputRef={tagInputRef}
+            label="Add tags to filter"
             placeholder={filters.tags?.length ? "Add another tag..." : "Add tags to filter..."}
             value={newTag}
-            onChange={(e) => setNewTag(e.target.value)}
-            onKeyDown={handleTagInputKeyDown}
-            className="min-w-[100px] flex-1 border-none bg-transparent text-base outline-none placeholder:text-muted-foreground"
+            onChange={setNewTag}
+            onCommit={addTag}
+            selected={filters.tags || []}
+            onEmptyBackspace={removeLastTag}
+            className="w-full min-w-[100px] border-none bg-transparent text-base outline-none placeholder:text-muted-foreground"
           />
         </div>
       </div>

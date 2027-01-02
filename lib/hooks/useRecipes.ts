@@ -12,9 +12,31 @@ export const recipeKeys = {
   infinite: (filters: RecipeFilters = {}) => [...recipeKeys.lists(), 'infinite', normalizeRecipeFilters(filters)] as const,
   details: () => [...recipeKeys.all, 'detail'] as const,
   detail: (id: string) => [...recipeKeys.details(), id] as const,
+  tags: () => [...recipeKeys.all, 'tags'] as const,
 };
 
 // Queries
+export function useTags() {
+  return useQuery({
+    queryKey: recipeKeys.tags(),
+    queryFn: recipeApi.getTags,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useDeleteTag() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: recipeApi.deleteTag,
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: recipeKeys.all }),
+        queryClient.invalidateQueries({ queryKey: menuKeys.all }),
+      ]);
+    },
+  });
+}
+
 export function useRecipes(filters: RecipeFilters = {}) {
   return useQuery({
     queryKey: recipeKeys.list(filters),
@@ -55,6 +77,7 @@ export function useCreateRecipe() {
     mutationFn: (data: CreateRecipeInput) => recipeApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
     },
   });
 }
@@ -68,6 +91,7 @@ export function useUpdateRecipe() {
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: recipeKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
       queryClient.invalidateQueries({ queryKey: menuKeys.all });
     },
   });
@@ -81,6 +105,7 @@ export function useDeleteRecipe() {
     onSuccess: (_data, id) => {
       queryClient.invalidateQueries({ queryKey: recipeKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
       queryClient.invalidateQueries({ queryKey: menuKeys.all });
     },
   });
@@ -93,6 +118,7 @@ export function useCreateRecipeFromUrl() {
     mutationFn: (url: string) => recipeApi.createFromUrl(url),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
     },
   });
 }

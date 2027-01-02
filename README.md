@@ -81,8 +81,9 @@ recipe-maker/
    ```
 
    Run `az login` with an identity granted data-plane access to the development
-   database. Provision the `Recipe`, `Menu`, and `AllowedUser` containers with
-   `/id` partition keys. Never use production as a development database.
+   database. Provision the `Recipe`, `Menu`, `AllowedUser`, and `Tag` containers
+   with `/id` partition keys. Never use production as a development database.
+   Initialize the tag catalog as described in `scripts/README.md`.
 
 ### Development
 

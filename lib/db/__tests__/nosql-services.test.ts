@@ -9,6 +9,7 @@ jest.mock('@/lib/db/nosql', () => ({
   createDocument: jest.fn(), deleteDocument: jest.fn(), newId: jest.fn(),
   normalizeId: jest.requireActual('@/lib/db/nosql').normalizeId,
 }));
+jest.mock('@/lib/services/tag-service', () => ({ ensureTags: jest.fn(), getTagNames: jest.fn() }));
 const list = jest.mocked(listDocuments);
 const get = jest.mocked(getDocument);
 const mutate = jest.mocked(mutateDocument);

@@ -6,6 +6,7 @@ export const documentCollections = {
   recipe: 'Recipe',
   menu: 'Menu',
   allowedUser: 'AllowedUser',
+  tag: 'Tag',
 } as const;
 export type Collection = (typeof documentCollections)[keyof typeof documentCollections];
 export type StoredDocument = { id: string; createdAt: Date; updatedAt?: Date; lastViewed?: Date | null };
@@ -94,18 +95,26 @@ export async function deleteDocument(name: Collection, id: string): Promise<void
 }
 
 export async function mutateDocument<T extends StoredDocument>(
-  name: Collection, id: string, mutate: (doc: T) => T,
+  name: Collection, id: string, mutate: (doc: T) => T | Promise<T>,
 ): Promise<T | null> {
   id = normalizeId(id);
   const item = container(name).item(id, id);
   for (let attempt = 0; attempt < 5; attempt++) {
+    let resource: WireDocument | undefined;
+    let etag: unknown;
     try {
-      const { resource, headers } = await item.read<WireDocument>();
-      if (!resource) return null;
-      const etag = headers.etag;
-      if (typeof etag !== 'string' || !etag) throw new Error('Cosmos read did not return an ETag');
-      const next = mutate(decode<T>(resource));
-      if (next.id !== id) throw new Error('Document ID cannot change');
+      const result = await item.read<WireDocument>();
+      resource = result.resource;
+      etag = result.headers.etag;
+    } catch (error) {
+      if ((error as { code?: number }).code === 404) return null;
+      throw error;
+    }
+    if (!resource) return null;
+    if (typeof etag !== 'string' || !etag) throw new Error('Cosmos read did not return an ETag');
+    const next = await mutate(decode<T>(resource));
+    if (next.id !== id) throw new Error('Document ID cannot change');
+    try {
       await item.replace(encode(next), { accessCondition: { type: 'IfMatch', condition: etag } });
       return next;
     } catch (error) {
