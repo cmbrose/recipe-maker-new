@@ -164,7 +164,7 @@ it('rejects missing scope and expired tokens before dispatch', async () => {
 });
 
 it('serves all tools to a non-Claude SDK client and permits authenticated writes', async () => {
-  const recipe: Recipe = {
+  const recipe: Recipe<Date> = {
     id: '123', name: 'Soup', ingredients: [], directions: [], sourceKind: 'manual',
     tags: [], notes: [], createdAt: new Date(), updatedAt: new Date(),
   };

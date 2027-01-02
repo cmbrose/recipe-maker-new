@@ -7,7 +7,7 @@ jest.mock('@/lib/services/recipe-service', () => ({
   updateRecipe: jest.fn(),
 }));
 
-const recipe: Recipe = {
+const recipe: Recipe<Date> = {
   id: 'a'.repeat(24), name: 'Soup', ingredients: [{ ingredients: ['water'] }],
   directions: ['Boil'], sourceKind: 'manual', tags: ['dinner'], notes: [],
   createdAt: new Date('2024-01-01'), updatedAt: new Date('2024-01-01'),

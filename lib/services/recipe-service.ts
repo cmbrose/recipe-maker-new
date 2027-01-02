@@ -1,5 +1,7 @@
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
-import type { Recipe, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult, IngredientGroup } from '@/types/recipe';
+import type { Recipe as RecipeType, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult, IngredientGroup } from '@/types/recipe';
+
+type Recipe = RecipeType<Date>;
 
 type IndexedUpdate<T> = { index: number; value: T };
 export interface RecipeArrayUpdates {
@@ -39,7 +41,7 @@ function toRecipe(recipe: Recipe): Recipe {
     source, sourceKind, tags, notes, lastViewed, createdAt, updatedAt };
 }
 
-export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeListResult> {
+export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeListResult<Date>> {
   const { search, tags, sourceKind, sort = 'created-desc', page = 1, limit = 20 } = filters;
   const conditions: string[] = [];
   const parameters: { name: string; value: string }[] = [];
@@ -119,6 +121,11 @@ export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
 export async function updateRecipe(input: UpdateRecipeInput, updates: RecipeArrayUpdates = {}): Promise<Recipe> {
   const { id, ...data } = input;
   const changes = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+  if (typeof data.lastViewed === 'string') {
+    const lastViewed = new Date(data.lastViewed);
+    if (Number.isNaN(lastViewed.valueOf())) throw new Error('Invalid lastViewed date');
+    changes.lastViewed = lastViewed;
+  }
   const recipe = await mutateDocument<Recipe>('Recipe', id, current => ({
     ...current,
     ...changes,
@@ -155,7 +162,7 @@ export function parseSearchQuery(query: string): { search?: string; tags: string
   return { search: terms.length ? terms.join(' ') : undefined, tags };
 }
 
-export async function searchRecipesByQuery(query: string, filters: Omit<RecipeFilters, 'search' | 'tags'> = {}): Promise<RecipeListResult> {
+export async function searchRecipesByQuery(query: string, filters: Omit<RecipeFilters, 'search' | 'tags'> = {}): Promise<RecipeListResult<Date>> {
   return listRecipes({ ...filters, ...parseSearchQuery(query) });
 }
 

@@ -11,7 +11,7 @@ import type { Recipe } from '@/types/recipe';
  * Create a recipe from a URL by scraping it
  * Throws error if URL is already in database or scraping fails
  */
-export async function createRecipeFromUrl(url: string): Promise<Recipe> {
+export async function createRecipeFromUrl(url: string): Promise<Recipe<Date>> {
   // Normalize URL
   const normalizedUrl = normalizeUrl(url);
 

@@ -34,8 +34,8 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Card, CardContent } from '@/components/ui/card';
-import type { MenuWithRecipesDto } from '@/types/menu';
-import type { RecipeDto } from '@/types/recipe';
+import type { MenuWithRecipes } from '@/types/menu';
+import type { Recipe } from '@/types/recipe';
 import { useInfiniteRecipes } from '@/lib/hooks/useRecipes';
 
 // Validation schema
@@ -47,8 +47,8 @@ const menuSchema = z.object({
 export type MenuFormValues = z.infer<typeof menuSchema>;
 
 interface MenuEditorProps {
-    menu?: MenuWithRecipesDto;
-    recipes?: RecipeDto[];
+    menu?: MenuWithRecipes;
+    recipes?: Recipe[];
     onSave: (data: MenuFormValues) => Promise<void>;
     onDelete?: () => Promise<void>;
     isLoading?: boolean;
@@ -64,7 +64,7 @@ export function MenuEditor({
     const [showAddRecipeDialog, setShowAddRecipeDialog] = useState(false);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [addedRecipes, setAddedRecipes] = useState<RecipeDto[]>([]);
+    const [addedRecipes, setAddedRecipes] = useState<Recipe[]>([]);
     const {
         data: availableData,
         isLoading: isLoadingRecipes,
@@ -92,7 +92,7 @@ export function MenuEditor({
         await onSave(data);
     };
 
-    const addRecipe = (recipe: RecipeDto) => {
+    const addRecipe = (recipe: Recipe) => {
         const currentIds = form.getValues('recipeIds');
         if (!currentIds.some(id => id.toLowerCase() === recipe.id)) {
             form.setValue('recipeIds', [...currentIds, recipe.id]);

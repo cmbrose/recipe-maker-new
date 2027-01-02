@@ -20,7 +20,6 @@ import { parseRecipeFilters } from '@/lib/utils/recipe-filters';
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
 
-  // Preserve repeated and comma-separated tags while validating all filters centrally.
   const rawFilters = parseRecipeFilters(searchParams);
   const validation = RecipeFiltersSchema.safeParse(rawFilters);
   if (!validation.success) {

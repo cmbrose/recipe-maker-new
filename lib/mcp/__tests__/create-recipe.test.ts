@@ -16,7 +16,7 @@ import { createRecipe, markRecipeAsViewed } from '@/lib/services/recipe-service'
 const mockCreateRecipe = createRecipe as jest.MockedFunction<typeof createRecipe>;
 const mockMarkRecipeAsViewed = markRecipeAsViewed as jest.MockedFunction<typeof markRecipeAsViewed>;
 
-const createdRecipe: Recipe = {
+const createdRecipe: Recipe<Date> = {
   id: 'recipe123',
   name: 'Chocolate Chip Cookies',
   ingredients: [{ name: 'Main', ingredients: ['2 cups flour', '1 cup sugar'] }],

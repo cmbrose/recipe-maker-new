@@ -1,7 +1,7 @@
 // API client for fetching data from the backend
 
-import type { RecipeDto, RecipeFilters, CreateRecipeInput, UpdateRecipeInputData, RecipeListResultDto } from '@/types/recipe';
-import type { CreateMenuInput, MenuDto, MenuWithRecipesDto, UpdateMenuInputData } from '@/types/menu';
+import type { Recipe, RecipeFilters, CreateRecipeInput, RecipeChanges, RecipeListResult } from '@/types/recipe';
+import type { CreateMenuInput, Menu, MenuWithRecipes, MenuChanges } from '@/types/menu';
 import { serializeRecipeFilters } from '@/lib/utils/recipe-filters';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
@@ -27,25 +27,25 @@ async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> 
 
 // Recipe API
 export const recipeApi = {
-  list: async (filters?: RecipeFilters): Promise<RecipeListResultDto> => {
+  list: async (filters?: RecipeFilters): Promise<RecipeListResult> => {
     const params = serializeRecipeFilters(filters);
     const query = params.toString();
-    return fetchAPI<RecipeListResultDto>(`/api/recipes${query ? `?${query}` : ''}`);
+    return fetchAPI<RecipeListResult>(`/api/recipes${query ? `?${query}` : ''}`);
   },
 
   get: async (id: string) => {
-    return fetchAPI<RecipeDto>(`/api/recipes/${id}`);
+    return fetchAPI<Recipe>(`/api/recipes/${id}`);
   },
 
   create: async (data: CreateRecipeInput) => {
-    return fetchAPI<RecipeDto>(`/api/recipes`, {
+    return fetchAPI<Recipe>(`/api/recipes`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
   },
 
-  update: async (id: string, data: UpdateRecipeInputData) => {
-    return fetchAPI<RecipeDto>(`/api/recipes/${id}`, {
+  update: async (id: string, data: RecipeChanges) => {
+    return fetchAPI<Recipe>(`/api/recipes/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
@@ -58,7 +58,7 @@ export const recipeApi = {
   },
 
   createFromUrl: async (url: string) => {
-    return fetchAPI<RecipeDto>(`/api/recipes/from-url`, {
+    return fetchAPI<Recipe>(`/api/recipes/from-url`, {
       method: 'POST',
       body: JSON.stringify({ url }),
     });
@@ -68,22 +68,22 @@ export const recipeApi = {
 // Menu API
 export const menuApi = {
   list: async () => {
-    return fetchAPI<MenuDto[]>(`/api/menus`);
+    return fetchAPI<Menu[]>(`/api/menus`);
   },
 
   get: async (id: string) => {
-    return fetchAPI<MenuWithRecipesDto>(`/api/menus/${id}`);
+    return fetchAPI<MenuWithRecipes>(`/api/menus/${id}`);
   },
 
   create: async (data: CreateMenuInput) => {
-    return fetchAPI<MenuDto>(`/api/menus`, {
+    return fetchAPI<Menu>(`/api/menus`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
   },
 
-  update: async (id: string, data: UpdateMenuInputData) => {
-    return fetchAPI<MenuDto>(`/api/menus/${id}`, {
+  update: async (id: string, data: MenuChanges) => {
+    return fetchAPI<Menu>(`/api/menus/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
@@ -96,14 +96,14 @@ export const menuApi = {
   },
 
   addRecipe: async (menuId: string, recipeId: string) => {
-    return fetchAPI<MenuDto>(`/api/menus/${menuId}/recipes`, {
+    return fetchAPI<Menu>(`/api/menus/${menuId}/recipes`, {
       method: 'POST',
       body: JSON.stringify({ recipeId }),
     });
   },
 
   removeRecipe: async (menuId: string, recipeId: string) => {
-    return fetchAPI<MenuDto>(`/api/menus/${menuId}/recipes/${recipeId}`, {
+    return fetchAPI<Menu>(`/api/menus/${menuId}/recipes/${recipeId}`, {
       method: 'DELETE',
     });
   },

@@ -1,7 +1,10 @@
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
-import type { Menu, CreateMenuInput, UpdateMenuInput } from '@/types/menu';
-import type { Recipe } from '@/types/recipe';
+import type { Menu as MenuType, CreateMenuInput, UpdateMenuInput } from '@/types/menu';
+import type { Recipe as RecipeType } from '@/types/recipe';
 import { getRecipesByIds } from './recipe-service';
+
+type Menu = MenuType<Date>;
+type Recipe = RecipeType<Date>;
 
 function toMenu(menu: Menu): Menu {
   const { id, name, recipeIds, createdAt, updatedAt } = menu;

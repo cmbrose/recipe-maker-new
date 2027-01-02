@@ -27,7 +27,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import type { RecipeDto } from '@/types/recipe';
+import type { Recipe } from '@/types/recipe';
 
 type StringListName = 'directions' | 'notes' | `ingredientGroups.${number}.ingredients`;
 
@@ -58,7 +58,7 @@ function useAutoExpandingStringList({
 export type { RecipeFormValues } from './recipe-form';
 
 interface RecipeEditorProps {
-    recipe?: RecipeDto;
+    recipe?: Recipe;
     onSave: (data: RecipeFormValues) => Promise<void>;
     onDelete?: () => Promise<void>;
     isLoading?: boolean;

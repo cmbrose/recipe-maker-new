@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ClickableTag } from '@/components/shared/ClickableTag';
-import type { RecipeDto } from '@/types/recipe';
+import type { Recipe } from '@/types/recipe';
 
 interface RecipeCardProps {
-    recipe: RecipeDto;
+    recipe: Recipe;
 }
 
 export function RecipeCard({ recipe }: RecipeCardProps) {

@@ -5,9 +5,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { RecipeEditor } from '../RecipeEditor';
-import type { RecipeDto } from '@/types/recipe';
+import type { Recipe } from '@/types/recipe';
 
-const existingRecipe: RecipeDto = {
+const existingRecipe: Recipe = {
   id: 'a'.repeat(24),
   name: 'Soup',
   ingredients: [{ ingredients: ['Water', 'Salt'] }],

@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
-import type { RecipeDto } from '@/types/recipe';
+import type { Recipe } from '@/types/recipe';
 
 interface RecipeListProps {
-  recipes: RecipeDto[];
+  recipes: Recipe[];
   isLoading: boolean;
   isFetchingNextPage?: boolean;
   hasNextPage?: boolean;

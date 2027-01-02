@@ -1,6 +1,6 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { recipeApi } from '@/lib/api/client';
-import type { RecipeFilters, CreateRecipeInput, UpdateRecipeInputData } from '@/types/recipe';
+import type { RecipeFilters, CreateRecipeInput, RecipeChanges } from '@/types/recipe';
 import { normalizeRecipeFilters } from '@/lib/utils/recipe-filters';
 import { menuKeys } from '@/lib/hooks/useMenus';
 
@@ -63,7 +63,7 @@ export function useUpdateRecipe() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: UpdateRecipeInputData }) =>
+    mutationFn: ({ id, data }: { id: string; data: RecipeChanges }) =>
       recipeApi.update(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: recipeKeys.detail(id) });

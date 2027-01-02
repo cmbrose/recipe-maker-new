@@ -28,12 +28,12 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   }
 
   const rawFilters = parseRecipeFilters(searchParams);
-  const validation = RecipeFiltersSchema.safeParse(rawFilters);
-  if (!validation.success) {
+  const { success, data } = RecipeFiltersSchema.safeParse(rawFilters);
+  if (!success) {
     return errorResponse('Validation Error', 'Invalid recipe search filters', 400);
   }
 
-  const result = await searchRecipesByQuery(query, validation.data);
+  const result = await searchRecipesByQuery(query, data);
 
   return successResponse(result);
 });

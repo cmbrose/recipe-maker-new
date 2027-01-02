@@ -15,9 +15,9 @@ export interface IngredientGroup {
 export type SourceKind = 'url' | 'manual';
 
 /**
- * Complete recipe entity
+ * Recipe timestamps are JSON strings at the API boundary and Dates in services.
  */
-export interface Recipe {
+export interface Recipe<Timestamp extends string | Date = string> {
   id: string;
   name: string;
   prepTime?: string;        // minutes
@@ -31,9 +31,9 @@ export interface Recipe {
   sourceKind: SourceKind;
   tags: string[];
   notes: string[];
-  lastViewed?: Date;
-  createdAt: Date;
-  updatedAt: Date;
+  lastViewed?: Timestamp;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
 /**
@@ -55,10 +55,9 @@ export interface CreateRecipeInput {
 }
 
 /**
- * Recipe update input (all fields optional except id)
+ * Fields accepted when updating a recipe
  */
-export interface UpdateRecipeInput {
-  id: string;
+export interface RecipeChanges {
   name?: string;
   prepTime?: string;
   cookTime?: string;
@@ -72,6 +71,10 @@ export interface UpdateRecipeInput {
   tags?: string[];
   notes?: string[];
   lastViewed?: Date | string;
+}
+
+export interface UpdateRecipeInput extends RecipeChanges {
+  id: string;
 }
 
 /**
@@ -88,26 +91,13 @@ export interface RecipeFilters {
   limit?: number;
 }
 
-/** JSON representation returned by the public API. */
-export type RecipeDto = Omit<Recipe, 'lastViewed' | 'createdAt' | 'updatedAt'> & {
-  lastViewed?: string;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type UpdateRecipeInputData = Omit<UpdateRecipeInput, 'id'>;
-
 /**
  * Paginated recipe result
  */
-export interface RecipeListResult {
-  recipes: Recipe[];
+export interface RecipeListResult<Timestamp extends string | Date = string> {
+  recipes: Recipe<Timestamp>[];
   total: number;
   page: number;
   limit: number;
   totalPages: number;
 }
-
-export type RecipeListResultDto = Omit<RecipeListResult, 'recipes'> & {
-  recipes: RecipeDto[];
-};

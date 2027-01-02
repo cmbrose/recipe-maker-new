@@ -2,18 +2,18 @@
 import type { Recipe } from './recipe';
 
 /**
- * Menu entity - collection of recipes
+ * Menu timestamps are JSON strings at the API boundary and Dates in services.
  */
-export interface Menu {
+export interface Menu<Timestamp extends string | Date = string> {
   id: string;
   name: string;
   recipeIds: string[];
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
 
-export interface MenuWithRecipes extends Menu {
-  recipes: Recipe[];
+export interface MenuWithRecipes<Timestamp extends string | Date = string> extends Menu<Timestamp> {
+  recipes: Recipe<Timestamp>[];
 }
 
 /**
@@ -27,10 +27,13 @@ export interface CreateMenuInput {
 /**
  * Menu update input
  */
-export interface UpdateMenuInput {
-  id: string;
+export interface MenuChanges {
   name?: string;
   recipeIds?: string[];
+}
+
+export interface UpdateMenuInput extends MenuChanges {
+  id: string;
 }
 
 /**
@@ -48,15 +51,3 @@ export interface RemoveRecipeFromMenuInput {
   menuId: string;
   recipeId: string;
 }
-
-/** JSON representation returned by the public API. */
-export type MenuDto = Omit<Menu, 'createdAt' | 'updatedAt'> & {
-  createdAt: string;
-  updatedAt: string;
-};
-
-export type MenuWithRecipesDto = MenuDto & {
-  recipes: import('./recipe').RecipeDto[];
-};
-
-export type UpdateMenuInputData = Omit<UpdateMenuInput, 'id'>;
