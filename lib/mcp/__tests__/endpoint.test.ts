@@ -190,9 +190,14 @@ it('serves all tools to a non-Claude SDK client and permits authenticated writes
   try {
     await client.connect(transport);
     const list = await client.listTools();
-    expect(list.tools.map(tool => tool.name).sort()).toEqual(['create_recipe', 'delete_tag', 'get_recipe', 'list_recipes', 'list_tags', 'update_recipe']);
-    expect(list.tools.find(tool => tool.name === 'list_tags')?.annotations?.readOnlyHint).toBe(true);
-    expect(list.tools.find(tool => tool.name === 'delete_tag')?.annotations?.destructiveHint).toBe(true);
+    expect(Object.fromEntries(list.tools.map(({ name, annotations }) => [name, annotations]))).toEqual({
+      create_recipe: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      delete_tag: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+      get_recipe: { readOnlyHint: true, openWorldHint: false },
+      list_recipes: { readOnlyHint: true, openWorldHint: false },
+      list_tags: { readOnlyHint: true, openWorldHint: false },
+      update_recipe: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    });
     const result = await client.callTool({
       name: 'create_recipe',
       arguments: { name: 'Soup', ingredients: [{ ingredients: ['water'] }], directions: ['Boil'] },

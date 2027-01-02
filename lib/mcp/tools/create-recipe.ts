@@ -39,6 +39,7 @@ const createRecipeSchema = CreateRecipeInputSchema.extend({
 // Tool definition
 export const createRecipeTool: MCPTool<typeof createRecipeSchema> = {
   name: 'create_recipe',
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   description: 'Create a new recipe. Requires authentication. Returns the created recipe with its assigned ID.',
   inputSchema: createRecipeSchema,
   handler: async (args) => {

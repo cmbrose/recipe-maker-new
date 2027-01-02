@@ -67,6 +67,7 @@ const updateRecipeSchema = RecipeChangesSchema.omit({ lastViewed: true }).extend
 // Tool definition
 export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
   name: 'update_recipe',
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   description:
     'Update an existing recipe by ID. All fields are optional — only the provided fields will be changed. ' +
     'For array-based properties (ingredients, directions, tags, notes), you can either replace the entire array ' +
