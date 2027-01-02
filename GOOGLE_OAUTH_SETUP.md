@@ -8,7 +8,6 @@ This application uses Google OAuth for authentication. Follow these steps to con
 
 1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
 2. Create a new project or select an existing one
-3. Enable the Google+ API for your project
 
 ### 2. Configure OAuth Consent Screen
 
@@ -59,11 +58,17 @@ This application uses Google OAuth for authentication. Follow these steps to con
 4. Add the generated secret to `.env`:
    ```env
    AUTH_SECRET="your-generated-secret"
+   AUTH_URL="http://localhost:3000"
    ```
 
 ### 5. Configure Email Allowlist
 
 The application uses an email allowlist stored in Cosmos DB. Only users whose emails are in the allowlist can sign in.
+Sign-in also requires a Google-verified email. The CLI loads `.env`, not
+`.env.local`; existing shell variables take precedence. It uses the selected
+Cosmos endpoint and database and can modify real data. Confirm both point to
+the intended development account and database before running these commands.
+Use `COSMOS_IDENTITY_MODE=developer` and `az login` with scoped data access.
 
 **Add your email to the allowlist:**
 
@@ -82,10 +87,14 @@ pnpm user:remove user@example.com
 ```
 
 **Important Notes:**
-- The allowlist is checked **only during sign-in**
-- Once a user is signed in with a valid session cookie, their access is not re-verified
-- Removing an email from the allowlist will not kick out already signed-in users
-- Users must sign out and back in for allowlist changes to take effect
+- The allowlist is checked at sign-in and again for every web write. Removing
+  an email blocks subsequent writes with 403, even if its session cookie remains.
+- Public reads remain available. Recipe views only update the shared
+  recently-viewed history for a currently allowlisted session.
+- Web JWT sessions have a seven-day maximum age measured from sign-in.
+  Sessions without the sign-in timestamp must sign in again.
+- MCP uses separate OAuth credentials and checks the allowlist on every
+  request; see [MCP_INTEGRATION.md](MCP_INTEGRATION.md).
 
 ### 6. Test the Authentication
 
@@ -134,6 +143,9 @@ If you receive 401 errors when trying to create, update, or delete resources:
 2. Try signing out and signing back in
 3. Check browser console for any errors
 
+For 403 on a write, check the selected database's allowlist and database access.
+Allowlist lookup errors fail closed and are logged by the server.
+
 ### OAuth redirect errors
 
 If you see redirect URI mismatch errors:
@@ -161,7 +173,11 @@ When deploying to production:
    GOOGLE_CLIENT_ID="your-client-id"
    GOOGLE_CLIENT_SECRET="your-client-secret"
    AUTH_SECRET="your-production-secret"
-   NEXT_PUBLIC_APP_URL="https://yourdomain.com"
+   AUTH_URL="https://yourdomain.com"
    ```
 
 3. Make sure to use different OAuth credentials for production and development (recommended for security)
+
+The Container Apps workflow takes these credentials from GitHub Actions
+secrets and sets `AUTH_URL` in the deployment. See
+[PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md).
