@@ -6,7 +6,7 @@ A modern recipe organization and meal planning application built with TypeScript
 
 - 📖 **Recipe Management**: Create, edit, and organize recipes with rich details
 - 🌐 **URL Scraping**: Automatically import recipes from supported websites
-- 🏷️ **Tag-Based Organization**: Categorize and filter recipes with tags
+- 🏷️ **Tag-Based Organization**: Categorize and filter recipes with a persistent tag catalog; manage tags at `/tags`
 - 📋 **Menu Planning**: Create meal plans and collections of recipes
 - 🔍 **Advanced Search**: Find recipes with powerful query syntax
 - 🔐 **Google OAuth Authentication**: Allowlisted write access
