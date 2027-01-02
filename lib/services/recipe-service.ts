@@ -1,25 +1,21 @@
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
-import type { Recipe, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult, IngredientGroup } from '@/types/recipe';
+import {
+  CreateRecipeInputSchema,
+  RecipeArrayUpdatesSchema,
+  UpdateRecipeInputSchema,
+  type Recipe,
+  type CreateRecipeInput,
+  type UpdateRecipeInput,
+  type RecipeFilters,
+  type RecipeListResult,
+  type RecipeArrayUpdates as RecipeArrayUpdatesInput,
+} from '@/types/recipe';
+import { RecipeNotFoundError, RecipeUpdateIndexError } from '@/lib/domain/errors';
+import { normalizeDocumentId } from '@/lib/domain/ids';
 
 type IndexedUpdate<T> = { index: number; value: T };
-export interface RecipeArrayUpdates {
-  ingredientUpdates?: IndexedUpdate<IngredientGroup>[];
-  directionUpdates?: IndexedUpdate<string>[];
-  tagUpdates?: IndexedUpdate<string>[];
-  noteUpdates?: IndexedUpdate<string>[];
-}
-
-export class RecipeNotFoundError extends Error {
-  constructor() {
-    super('Recipe not found');
-  }
-}
-
-export class RecipeUpdateIndexError extends Error {
-  constructor(index: number, length: number) {
-    super(`Update index ${index} is out of bounds for array of length ${length}`);
-  }
-}
+export type RecipeArrayUpdates = RecipeArrayUpdatesInput;
+export { RecipeNotFoundError, RecipeUpdateIndexError };
 
 function applyIndexedUpdates<T>(base: T[], updates: IndexedUpdate<T>[]): T[] {
   const result = [...base];
@@ -87,7 +83,7 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeLi
 }
 
 export async function getRecipe(id: string): Promise<Recipe | null> {
-  const recipe = await getDocument<Recipe>('Recipe', id);
+  const recipe = await getDocument<Recipe>('Recipe', normalizeDocumentId(id));
   return recipe ? toRecipe(recipe) : null;
 }
 
@@ -110,39 +106,50 @@ export async function getRecipeByUrl(url: string): Promise<Recipe | null> {
 }
 
 export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
+  const validated = CreateRecipeInputSchema.parse(input);
   const now = new Date();
-  const recipe: Recipe = { ...input, id: newId(), tags: input.tags || [], notes: input.notes || [], createdAt: now, updatedAt: now };
+  const recipe: Recipe = {
+    ...validated,
+    id: newId(),
+    tags: validated.tags ?? [],
+    notes: validated.notes ?? [],
+    createdAt: now,
+    updatedAt: now,
+  };
   await createDocument('Recipe', recipe);
   return toRecipe(recipe);
 }
 
 export async function updateRecipe(input: UpdateRecipeInput, updates: RecipeArrayUpdates = {}): Promise<Recipe> {
-  const { id, ...data } = input;
+  const validated = UpdateRecipeInputSchema.parse(input);
+  const validatedUpdates = RecipeArrayUpdatesSchema.parse(updates);
+  const { id, ...data } = validated;
+  const normalizedId = normalizeDocumentId(id);
   const changes = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
   if (typeof data.lastViewed === 'string') {
     const lastViewed = new Date(data.lastViewed);
     if (Number.isNaN(lastViewed.valueOf())) throw new Error('Invalid lastViewed date');
     changes.lastViewed = lastViewed;
   }
-  const recipe = await mutateDocument<Recipe>('Recipe', id, current => ({
+  const recipe = await mutateDocument<Recipe>('Recipe', normalizedId, current => ({
     ...current,
     ...changes,
-    ...(updates.ingredientUpdates?.length ? { ingredients: applyIndexedUpdates(data.ingredients ?? current.ingredients, updates.ingredientUpdates) } : {}),
-    ...(updates.directionUpdates?.length ? { directions: applyIndexedUpdates(data.directions ?? current.directions, updates.directionUpdates) } : {}),
-    ...(updates.tagUpdates?.length ? { tags: applyIndexedUpdates(data.tags ?? current.tags, updates.tagUpdates) } : {}),
-    ...(updates.noteUpdates?.length ? { notes: applyIndexedUpdates(data.notes ?? current.notes, updates.noteUpdates) } : {}),
+    ...(validatedUpdates.ingredientUpdates?.length ? { ingredients: applyIndexedUpdates(data.ingredients ?? current.ingredients, validatedUpdates.ingredientUpdates) } : {}),
+    ...(validatedUpdates.directionUpdates?.length ? { directions: applyIndexedUpdates(data.directions ?? current.directions, validatedUpdates.directionUpdates) } : {}),
+    ...(validatedUpdates.tagUpdates?.length ? { tags: applyIndexedUpdates(data.tags ?? current.tags, validatedUpdates.tagUpdates) } : {}),
+    ...(validatedUpdates.noteUpdates?.length ? { notes: applyIndexedUpdates(data.notes ?? current.notes, validatedUpdates.noteUpdates) } : {}),
     updatedAt: new Date(),
   }));
-  if (!recipe) throw new RecipeNotFoundError();
+  if (!recipe) throw new RecipeNotFoundError(normalizedId);
   return toRecipe(recipe);
 }
 
 export async function markRecipeAsViewed(id: string): Promise<void> {
-  await mutateDocument<Recipe>('Recipe', id, current => ({ ...current, lastViewed: new Date() }));
+  await mutateDocument<Recipe>('Recipe', normalizeDocumentId(id), current => ({ ...current, lastViewed: new Date() }));
 }
 
 export async function deleteRecipe(id: string): Promise<void> {
-  await deleteDocument('Recipe', id);
+  await deleteDocument('Recipe', normalizeDocumentId(id));
 }
 
 export async function getAllTags(): Promise<string[]> {

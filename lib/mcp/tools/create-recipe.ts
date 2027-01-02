@@ -4,33 +4,36 @@
  * Allows creating a new recipe. Requires authentication.
  */
 
-import { z } from 'zod';
 import { createRecipe, markRecipeAsViewed } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
-import type { CreateRecipeInput, IngredientGroup } from '@/types/recipe';
+import type { CreateRecipeInput } from '@/types/recipe';
 import { recipeBrowserUrlBuilder } from '../recipe-url';
-import { HttpUrlSchema } from '@/lib/utils/validation';
-
-// Zod schema for ingredient groups
-const ingredientGroupSchema = z.object({
-  name: z.string().optional().describe('Optional section name for this ingredient group (e.g., "Sauce", "Dough")'),
-  ingredients: z.array(z.string()).min(1).describe('List of ingredients in this group'),
-});
+import { HttpUrlSchema } from '@/lib/domain/schemas';
+import {
+  CreateRecipeInputSchema,
+  RecipeIngredientsSchema,
+  RecipeNameSchema,
+  RecipeNotesSchema,
+  RecipeOptionalTextSchema,
+  RecipeTagsSchema,
+  SourceKindSchema,
+} from '@/types/recipe';
+import { domainErrorToMcpResult } from '../domain-errors';
 
 // Zod schema for type-safe arguments
-const createRecipeSchema = z.object({
-  name: z.string().min(1).describe('Name of the recipe'),
-  prepTime: z.string().optional().describe('Preparation time (e.g., "15 mins", "1 hour")'),
-  cookTime: z.string().optional().describe('Cooking time (e.g., "30 mins", "45 mins")'),
-  totalTime: z.string().optional().describe('Total time (e.g., "1 hour 15 mins")'),
-  servings: z.string().optional().describe('Number of servings (e.g., "4 servings", "8-10 cookies")'),
-  ingredients: z.array(ingredientGroupSchema).min(1).describe('List of ingredient groups. Each group can have an optional name and a list of ingredients'),
-  directions: z.array(z.string()).min(1).describe('Step-by-step cooking directions'),
+const createRecipeSchema = CreateRecipeInputSchema.extend({
+  name: RecipeNameSchema.describe('Name of the recipe'),
+  prepTime: RecipeOptionalTextSchema.describe('Preparation time (e.g., "15 mins", "1 hour")'),
+  cookTime: RecipeOptionalTextSchema.describe('Cooking time (e.g., "30 mins", "45 mins")'),
+  totalTime: RecipeOptionalTextSchema.describe('Total time (e.g., "1 hour 15 mins")'),
+  servings: RecipeOptionalTextSchema.describe('Number of servings (e.g., "4 servings", "8-10 cookies")'),
+  ingredients: RecipeIngredientsSchema.describe('Ingredient groups. Each group can have an optional name and a list of non-empty ingredients'),
+  directions: CreateRecipeInputSchema.shape.directions.describe('Step-by-step cooking directions'),
   previewUrl: HttpUrlSchema.optional().describe('Optional URL to a preview image'),
   source: HttpUrlSchema.optional().describe('Optional source URL if recipe came from a website'),
-  sourceKind: z.enum(['url', 'manual']).default('manual').describe('Source type: "url" if from a website, "manual" if created manually'),
-  tags: z.array(z.string()).optional().default([]).describe('Optional list of tags for categorization (e.g., ["dinner", "vegetarian", "quick"])'),
-  notes: z.array(z.string()).optional().default([]).describe('Optional notes about the recipe'),
+  sourceKind: SourceKindSchema.default('manual').describe('Source type: "url" if from a website, "manual" if created manually'),
+  tags: RecipeTagsSchema.optional().default([]).describe('Optional list of tags for categorization'),
+  notes: RecipeNotesSchema.optional().default([]).describe('Optional notes about the recipe'),
 });
 
 // Tool definition
@@ -47,7 +50,7 @@ export const createRecipeTool: MCPTool<typeof createRecipeSchema> = {
       cookTime: args.cookTime,
       totalTime: args.totalTime,
       servings: args.servings,
-      ingredients: args.ingredients as IngredientGroup[],
+      ingredients: args.ingredients,
       directions: args.directions,
       previewUrl: args.previewUrl,
       source: args.source,
@@ -56,30 +59,32 @@ export const createRecipeTool: MCPTool<typeof createRecipeSchema> = {
       notes: args.notes,
     };
 
-    // Create the recipe
-    const recipe = await createRecipe(input);
+    try {
+      const recipe = await createRecipe(input);
+      await markRecipeAsViewed(recipe.id);
 
-    // Mark as viewed so it appears at the top when sorted by last viewed
-    await markRecipeAsViewed(recipe.id);
-
-    // Return result in MCP format
-    return {
-      content: [
-        {
-          type: 'text',
-          text: JSON.stringify({
-            success: true,
-            message: 'Recipe created successfully',
-            recipe: {
-              id: recipe.id,
-              name: recipe.name,
-              tags: recipe.tags,
-              sourceKind: recipe.sourceKind,
-              browserUrl: urlForRecipe(recipe.id),
-            },
-          }, null, 2),
-        },
-      ],
-    };
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              success: true,
+              message: 'Recipe created successfully',
+              recipe: {
+                id: recipe.id,
+                name: recipe.name,
+                tags: recipe.tags,
+                sourceKind: recipe.sourceKind,
+                browserUrl: urlForRecipe(recipe.id),
+              },
+            }, null, 2),
+          },
+        ],
+      };
+    } catch (error) {
+      const result = domainErrorToMcpResult(error);
+      if (result) return result;
+      throw error;
+    }
   },
 };

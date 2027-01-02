@@ -1,16 +1,23 @@
 import { z } from '@/lib/zod-client';
 import type { UpdateRecipeInput } from '@/types/recipe';
+import {
+  RecipeNameSchema,
+  RecipeNotesSchema,
+  RecipeOptionalTextSchema,
+  RecipeTagsSchema,
+  RecipeUrlFieldSchema,
+} from '@/types/recipe';
 
 export const recipeSchema = z.object({
-  name: z.string().min(1, 'Recipe name is required').max(200, 'Name is too long'),
-  prepTime: z.string().optional(),
-  cookTime: z.string().optional(),
-  totalTime: z.string().optional(),
-  servings: z.string().optional(),
-  previewUrl: z.union([z.url(), z.literal('')]).optional(),
-  source: z.union([z.url(), z.literal('')]).optional(),
-  tags: z.array(z.string()),
-  notes: z.array(z.string()),
+  name: RecipeNameSchema,
+  prepTime: RecipeOptionalTextSchema,
+  cookTime: RecipeOptionalTextSchema,
+  totalTime: RecipeOptionalTextSchema,
+  servings: RecipeOptionalTextSchema,
+  previewUrl: RecipeUrlFieldSchema,
+  source: RecipeUrlFieldSchema,
+  tags: RecipeTagsSchema,
+  notes: RecipeNotesSchema,
   ingredientGroups: z.array(z.object({
     name: z.string().optional(),
     ingredients: z.array(z.string()),
@@ -35,8 +42,10 @@ export function recipeFormToUpdate(data: RecipeFormValues): Omit<UpdateRecipeInp
     servings: data.servings ?? '',
     previewUrl: data.previewUrl ?? '',
     source: data.source ?? '',
-    ingredients: data.ingredientGroups,
-    directions: data.directions,
+    ingredients: data.ingredientGroups
+      .map(group => ({ ...group, ingredients: group.ingredients.filter(item => item.trim() !== '') }))
+      .filter(group => group.ingredients.length > 0),
+    directions: data.directions.filter(direction => direction.trim() !== ''),
     tags: data.tags,
     notes: data.notes,
   };

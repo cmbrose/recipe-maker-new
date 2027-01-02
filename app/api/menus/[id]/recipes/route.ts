@@ -6,10 +6,9 @@ import {
   addRecipeToMenu,
   reorderMenuRecipes,
 } from '@/lib/services/menu-service';
-import { z } from 'zod';
+import { AddRecipeToMenuSchema, ReorderMenuRecipesSchema } from '@/lib/utils/validation';
 import {
   successResponse,
-  errorResponse,
   validationErrorResponse,
   withErrorHandling,
 } from '@/lib/utils/api-response';
@@ -21,14 +20,6 @@ interface RouteParams {
     id: string;
   }>;
 }
-
-const AddRecipeSchema = z.object({
-  recipeId: z.string().min(1, 'Recipe ID is required'),
-});
-
-const ReorderRecipesSchema = z.object({
-  recipeIds: z.array(z.string()).min(1, 'At least one recipe ID is required'),
-});
 
 /**
  * POST /api/menus/[id]/recipes
@@ -44,20 +35,13 @@ export const POST = withErrorHandling(
     const body = await readJsonBody(request);
 
     // Validate input
-    const validation = AddRecipeSchema.safeParse(body);
+    const validation = AddRecipeToMenuSchema.safeParse(body);
     if (!validation.success) {
       return validationErrorResponse(validation.error);
     }
 
-    try {
-      const menu = await addRecipeToMenu(id, validation.data.recipeId);
-      return successResponse(menu);
-    } catch (error) {
-      if (error instanceof Error && error.message === 'Menu not found') {
-        return errorResponse('Not Found', `Menu with id '${id}' not found`, 404);
-      }
-      throw error;
-    }
+    const menu = await addRecipeToMenu(id, validation.data.recipeId);
+    return successResponse(menu);
   }
 );
 
@@ -75,7 +59,7 @@ export const PUT = withErrorHandling(
     const body = await readJsonBody(request);
 
     // Validate input
-    const validation = ReorderRecipesSchema.safeParse(body);
+    const validation = ReorderMenuRecipesSchema.safeParse(body);
     if (!validation.success) {
       return validationErrorResponse(validation.error);
     }

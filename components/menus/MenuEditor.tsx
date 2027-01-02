@@ -34,14 +34,15 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Card, CardContent } from '@/components/ui/card';
-import type { MenuWithRecipes } from '@/types/menu';
+import { MenuNameSchema, type MenuWithRecipes } from '@/types/menu';
 import type { Recipe } from '@/types/recipe';
 import { useInfiniteRecipes } from '@/lib/hooks/useRecipes';
+import { UniqueDocumentIdsSchema } from '@/lib/domain/schemas';
 
 // Validation schema
 const menuSchema = z.object({
-    name: z.string().min(1, 'Menu name is required').max(200, 'Name is too long'),
-    recipeIds: z.array(z.string()),
+    name: MenuNameSchema,
+    recipeIds: UniqueDocumentIdsSchema,
 });
 
 export type MenuFormValues = z.infer<typeof menuSchema>;

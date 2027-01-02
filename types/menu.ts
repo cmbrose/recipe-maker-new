@@ -1,5 +1,20 @@
 // Menu type definitions
 import type { Recipe } from './recipe';
+import { z } from '@/lib/zod-client';
+import { DocumentIdSchema, domainNameSchema, UniqueDocumentIdsSchema } from '@/lib/domain/schemas';
+
+export const MenuNameSchema = domainNameSchema('Menu name');
+export const CreateMenuInputSchema = z.object({
+  name: MenuNameSchema,
+  recipeIds: UniqueDocumentIdsSchema.optional(),
+});
+export const MenuChangesSchema = z.object({
+  name: MenuNameSchema.optional(),
+  recipeIds: UniqueDocumentIdsSchema.optional(),
+});
+export const UpdateMenuInputSchema = MenuChangesSchema.extend({
+  id: DocumentIdSchema,
+});
 
 /**
  * Menu entity - collection of recipes
@@ -19,22 +34,14 @@ export interface MenuWithRecipes extends Menu {
 /**
  * Menu creation input
  */
-export interface CreateMenuInput {
-  name: string;
-  recipeIds?: string[];
-}
+export type CreateMenuInput = z.infer<typeof CreateMenuInputSchema>;
 
 /**
  * Menu update input
  */
-export interface MenuChanges {
-  name?: string;
-  recipeIds?: string[];
-}
+export type MenuChanges = z.infer<typeof MenuChangesSchema>;
 
-export interface UpdateMenuInput extends MenuChanges {
-  id: string;
-}
+export type UpdateMenuInput = z.infer<typeof UpdateMenuInputSchema>;
 
 /**
  * Add recipe to menu input
