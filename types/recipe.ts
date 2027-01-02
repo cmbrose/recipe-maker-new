@@ -55,10 +55,9 @@ export interface CreateRecipeInput {
 }
 
 /**
- * Recipe update input (all fields optional except id)
+ * Fields accepted when updating a recipe
  */
-export interface UpdateRecipeInput {
-  id: string;
+export interface RecipeChanges {
   name?: string;
   prepTime?: string;
   cookTime?: string;
@@ -71,17 +70,23 @@ export interface UpdateRecipeInput {
   sourceKind?: SourceKind;
   tags?: string[];
   notes?: string[];
-  lastViewed?: Date;
+  lastViewed?: Date | string;
+}
+
+export interface UpdateRecipeInput extends RecipeChanges {
+  id: string;
 }
 
 /**
  * Recipe filter options
  */
+export type RecipeSort = 'name-asc' | 'name-desc' | 'created-asc' | 'created-desc' | 'viewed-asc' | 'viewed-desc';
+
 export interface RecipeFilters {
   search?: string;     // Search in name
   tags?: string[];     // Filter by tags (AND logic)
   sourceKind?: SourceKind;
-  sort?: 'name-asc' | 'name-desc' | 'created-asc' | 'created-desc' | 'viewed-asc' | 'viewed-desc';
+  sort?: RecipeSort;
   page?: number;
   limit?: number;
 }

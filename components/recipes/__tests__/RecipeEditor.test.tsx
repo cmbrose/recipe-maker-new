@@ -15,8 +15,8 @@ const existingRecipe: Recipe = {
   notes: ['Serve warm', 'Add pepper'],
   tags: [],
   sourceKind: 'manual',
-  createdAt: new Date('2024-01-01'),
-  updatedAt: new Date('2024-01-01'),
+  createdAt: new Date('2024-01-01T00:00:00.000Z'),
+  updatedAt: new Date('2024-01-01T00:00:00.000Z'),
 };
 
 it('expands, removes and submits ingredient, direction and note lists without losing focus or values', async () => {

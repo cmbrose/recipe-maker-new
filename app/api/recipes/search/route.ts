@@ -7,7 +7,8 @@ import {
   errorResponse,
   withErrorHandling,
 } from '@/lib/utils/api-response';
-import { intParam } from '@/lib/utils/validation';
+import { RecipeFiltersSchema } from '@/lib/utils/validation';
+import { parseRecipeFilters } from '@/lib/utils/recipe-filters';
 
 /**
  * GET /api/recipes/search?q=tag:dinner chicken
@@ -26,17 +27,13 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     );
   }
 
-  // Parse pagination
-  const page = intParam(searchParams.get('page'), 1, 10_000);
-  const limit = intParam(searchParams.get('limit'), 20, 100);
-  const sort = searchParams.get('sort') || 'created-desc';
+  const rawFilters = parseRecipeFilters(searchParams);
+  const { success, data } = RecipeFiltersSchema.safeParse(rawFilters);
+  if (!success) {
+    return errorResponse('Validation Error', 'Invalid recipe search filters', 400);
+  }
 
-  // Search recipes
-  const result = await searchRecipesByQuery(query, { 
-    page, 
-    limit, 
-    sort: sort as 'name-asc' | 'name-desc' | 'created-asc' | 'created-desc' | 'viewed-asc' | 'viewed-desc' 
-  });
+  const result = await searchRecipesByQuery(query, data);
 
   return successResponse(result);
 });

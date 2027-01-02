@@ -41,8 +41,26 @@ function toRecipe(recipe: Recipe): Recipe {
 
 export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeListResult> {
   const { search, tags, sourceKind, sort = 'created-desc', page = 1, limit = 20 } = filters;
+  const conditions: string[] = [];
+  const parameters: { name: string; value: string }[] = [];
+  if (search) {
+    conditions.push('CONTAINS(c.name, @search)');
+    parameters.push({ name: '@search', value: search });
+  }
+  if (sourceKind) {
+    conditions.push('c.sourceKind = @sourceKind');
+    parameters.push({ name: '@sourceKind', value: sourceKind });
+  }
+  tags?.forEach((tag, index) => {
+    conditions.push(`ARRAY_CONTAINS(c.tags, @tag${index})`);
+    parameters.push({ name: `@tag${index}`, value: tag });
+  });
+  const query = conditions.length
+    ? { query: `SELECT * FROM c WHERE ${conditions.join(' AND ')}`, parameters }
+    : { query: 'SELECT * FROM c' };
+
   const pattern = search ? new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : undefined;
-  const recipes = (await listDocuments<Recipe>('Recipe')).filter(recipe =>
+  const recipes = (await listDocuments<Recipe>('Recipe', query)).filter(recipe =>
     (!pattern || pattern.test(recipe.name)) &&
     (!tags?.length || tags.every(tag => recipe.tags?.includes(tag))) &&
     (!sourceKind || recipe.sourceKind === sourceKind)
@@ -74,8 +92,16 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
 }
 
 export async function getRecipesByIds(ids: string[]): Promise<Recipe[]> {
-  const requested = new Set(ids.map(normalizeId));
-  return (await listDocuments<Recipe>('Recipe')).filter(recipe => requested.has(recipe.id)).map(toRecipe);
+  const requested = Array.from(new Set(ids.map(normalizeId)));
+  if (requested.length > 100) throw new Error('At most 100 recipe IDs can be read at once');
+  if (!requested.length) return [];
+  const parameters = requested.map((id, index) => ({ name: `@id${index}`, value: id }));
+  const recipes = await listDocuments<Recipe>('Recipe', {
+    query: `SELECT * FROM c WHERE c.id IN (${parameters.map(param => param.name).join(', ')})`,
+    parameters,
+  });
+  const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
+  return requested.map(id => byId.get(id)).filter((recipe): recipe is Recipe => !!recipe).map(toRecipe);
 }
 
 export async function getRecipeByUrl(url: string): Promise<Recipe | null> {
@@ -93,6 +119,11 @@ export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
 export async function updateRecipe(input: UpdateRecipeInput, updates: RecipeArrayUpdates = {}): Promise<Recipe> {
   const { id, ...data } = input;
   const changes = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+  if (typeof data.lastViewed === 'string') {
+    const lastViewed = new Date(data.lastViewed);
+    if (Number.isNaN(lastViewed.valueOf())) throw new Error('Invalid lastViewed date');
+    changes.lastViewed = lastViewed;
+  }
   const recipe = await mutateDocument<Recipe>('Recipe', id, current => ({
     ...current,
     ...changes,

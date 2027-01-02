@@ -34,7 +34,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Card, CardContent } from '@/components/ui/card';
-import type { Menu } from '@/types/menu';
+import type { MenuWithRecipes } from '@/types/menu';
 import type { Recipe } from '@/types/recipe';
 import { useInfiniteRecipes } from '@/lib/hooks/useRecipes';
 
@@ -47,7 +47,7 @@ const menuSchema = z.object({
 export type MenuFormValues = z.infer<typeof menuSchema>;
 
 interface MenuEditorProps {
-    menu?: Menu;
+    menu?: MenuWithRecipes;
     recipes?: Recipe[];
     onSave: (data: MenuFormValues) => Promise<void>;
     onDelete?: () => Promise<void>;

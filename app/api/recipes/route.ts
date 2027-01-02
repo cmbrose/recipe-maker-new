@@ -11,6 +11,7 @@ import {
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
 import { readJsonBody } from '@/lib/utils/api-request';
+import { parseRecipeFilters } from '@/lib/utils/recipe-filters';
 
 /**
  * GET /api/recipes
@@ -19,35 +20,7 @@ import { readJsonBody } from '@/lib/utils/api-request';
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
 
-  // Parse query parameters
-  const rawFilters: Record<string, string | string[] | number | undefined> = {};
-
-  if (searchParams.has('search')) {
-    rawFilters.search = searchParams.get('search') || undefined;
-  }
-
-  if (searchParams.has('tags')) {
-    // Tags can be comma-separated
-    rawFilters.tags = searchParams.get('tags')?.split(',').filter(Boolean);
-  }
-
-  if (searchParams.has('sourceKind')) {
-    rawFilters.sourceKind = searchParams.get('sourceKind') || undefined;
-  }
-
-  if (searchParams.has('sort')) {
-    rawFilters.sort = searchParams.get('sort') || undefined;
-  }
-
-  if (searchParams.has('page')) {
-    rawFilters.page = parseInt(searchParams.get('page') || '1', 10);
-  }
-
-  if (searchParams.has('limit')) {
-    rawFilters.limit = parseInt(searchParams.get('limit') || '20', 10);
-  }
-
-  // Validate filters
+  const rawFilters = parseRecipeFilters(searchParams);
   const validation = RecipeFiltersSchema.safeParse(rawFilters);
   if (!validation.success) {
     return validationErrorResponse(validation.error);

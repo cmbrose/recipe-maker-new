@@ -47,7 +47,7 @@ export const UpdateRecipeSchema = z.object({
   sourceKind: z.enum(['url', 'manual']).optional(),
   tags: z.array(z.string()).optional(),
   notes: z.array(z.string()).optional(),
-  lastViewed: z.date().optional(),
+  lastViewed: z.union([z.string().datetime(), z.date()]).optional(),
 });
 
 /**

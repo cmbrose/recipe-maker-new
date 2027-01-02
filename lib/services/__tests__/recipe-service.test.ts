@@ -64,3 +64,10 @@ it('preserves explicit empty fields but leaves omitted fields unchanged', async 
   expect(updated.prepTime).toBe('');
   expect(updated.servings).toBe('4');
 });
+
+it('converts JSON update timestamps to Dates for the service and storage', async () => {
+  jest.mocked(mutateDocument).mockImplementation(async (_collection, _id, mutate) => mutate(recipe));
+  const updated = await updateRecipe({ id: recipe.id, lastViewed: '2024-06-01T12:00:00.000Z' });
+  expect(updated.lastViewed).toEqual(new Date('2024-06-01T12:00:00.000Z'));
+  await expect(updateRecipe({ id: recipe.id, lastViewed: 'not-a-date' })).rejects.toThrow('Invalid lastViewed date');
+});

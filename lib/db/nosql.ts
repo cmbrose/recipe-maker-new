@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { AzureCliCredential, ManagedIdentityCredential } from '@azure/identity';
 import { CosmosClient, type Container, type SqlQuerySpec } from '@azure/cosmos';
 
-export type Collection = 'Recipe' | 'Menu' | 'AllowedUser';
+export const documentCollections = {
+  recipe: 'Recipe',
+  menu: 'Menu',
+  allowedUser: 'AllowedUser',
+} as const;
+export type Collection = (typeof documentCollections)[keyof typeof documentCollections];
 export type StoredDocument = { id: string; createdAt: Date; updatedAt?: Date; lastViewed?: Date | null };
 type WireDocument = Omit<StoredDocument, 'createdAt' | 'updatedAt' | 'lastViewed'> & {
   createdAt: string; updatedAt?: string; lastViewed?: string | null;

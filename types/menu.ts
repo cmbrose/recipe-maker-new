@@ -27,10 +27,13 @@ export interface CreateMenuInput {
 /**
  * Menu update input
  */
-export interface UpdateMenuInput {
-  id: string;
+export interface MenuChanges {
   name?: string;
   recipeIds?: string[];
+}
+
+export interface UpdateMenuInput extends MenuChanges {
+  id: string;
 }
 
 /**

@@ -51,7 +51,11 @@ export async function removeRecipeFromMenu(menuId: string, recipeId: string): Pr
 export async function clearMenu(id: string): Promise<Menu> { return updateMenu({ id, recipeIds: [] }); }
 export async function reorderMenuRecipes(id: string, recipeIds: string[]): Promise<Menu> { return updateMenu({ id, recipeIds }); }
 export async function getMenusContainingRecipe(id: string): Promise<Menu[]> {
-  return (await listDocuments<Menu>('Menu')).filter(menu => menu.recipeIds.includes(id)).map(toMenu);
+  const normalizedId = normalizeId(id);
+  return (await listDocuments<Menu>('Menu', {
+    query: 'SELECT * FROM c WHERE ARRAY_CONTAINS(c.recipeIds, @recipeId)',
+    parameters: [{ name: '@recipeId', value: normalizedId }],
+  })).map(toMenu);
 }
 export async function removeRecipeFromAllMenus(id: string): Promise<void> {
   for (const menu of await getMenusContainingRecipe(id)) await removeRecipeFromMenu(menu.id, id);

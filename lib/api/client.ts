@@ -1,9 +1,36 @@
 // API client for fetching data from the backend
 
-import type { Recipe, RecipeFilters, CreateRecipeInput, UpdateRecipeInput } from '@/types/recipe';
-import type { Menu, MenuWithRecipes } from '@/types/menu';
+import type { Recipe, RecipeFilters, CreateRecipeInput, RecipeChanges, RecipeListResult } from '@/types/recipe';
+import type { CreateMenuInput, Menu, MenuWithRecipes, MenuChanges } from '@/types/menu';
+import { serializeRecipeFilters } from '@/lib/utils/recipe-filters';
+import { z } from 'zod';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
+
+type RawRecipe = Omit<Recipe, 'createdAt' | 'updatedAt' | 'lastViewed'> & {
+  createdAt: string;
+  updatedAt: string;
+  lastViewed?: string;
+};
+type RawMenu = Omit<Menu, 'createdAt' | 'updatedAt'> & {
+  createdAt: string;
+  updatedAt: string;
+};
+type RawRecipeList = Omit<RecipeListResult, 'recipes'> & { recipes: RawRecipe[] };
+type RawMenuWithRecipes = RawMenu & { recipes: RawRecipe[] };
+
+const timestamp = z.iso.datetime({ offset: true }).transform(value => new Date(value)).pipe(z.date());
+const menuDates = z.object({ createdAt: timestamp, updatedAt: timestamp });
+const recipeDates = menuDates.extend({ lastViewed: timestamp.optional() });
+
+function parseRecipe(raw: RawRecipe): Recipe {
+  const dates = recipeDates.parse(raw);
+  return { ...raw, ...dates, lastViewed: dates.lastViewed };
+}
+
+function parseMenu(raw: RawMenu): Menu {
+  return { ...raw, ...menuDates.parse(raw) };
+}
 
 async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE}${endpoint}`;
@@ -26,37 +53,29 @@ async function fetchAPI<T>(endpoint: string, options?: RequestInit): Promise<T> 
 
 // Recipe API
 export const recipeApi = {
-  list: async (filters?: RecipeFilters) => {
-    const params = new URLSearchParams();
-    if (filters?.search) params.append('search', filters.search);
-    if (filters?.tags) params.append('tags', filters.tags.join(','));
-    if (filters?.sourceKind) params.append('sourceKind', filters.sourceKind);
-    if (filters?.sort) params.append('sort', filters.sort);
-    if (filters?.page) params.append('page', filters.page.toString());
-    if (filters?.limit) params.append('limit', filters.limit.toString());
-
+  list: async (filters?: RecipeFilters): Promise<RecipeListResult> => {
+    const params = serializeRecipeFilters(filters);
     const query = params.toString();
-    return fetchAPI<{ recipes: Recipe[]; total: number; page: number; limit: number; totalPages: number }>(
-      `/api/recipes${query ? `?${query}` : ''}`
-    );
+    const result = await fetchAPI<RawRecipeList>(`/api/recipes${query ? `?${query}` : ''}`);
+    return { ...result, recipes: result.recipes.map(parseRecipe) };
   },
 
   get: async (id: string) => {
-    return fetchAPI<Recipe>(`/api/recipes/${id}`);
+    return parseRecipe(await fetchAPI<RawRecipe>(`/api/recipes/${id}`));
   },
 
   create: async (data: CreateRecipeInput) => {
-    return fetchAPI<Recipe>(`/api/recipes`, {
+    return parseRecipe(await fetchAPI<RawRecipe>(`/api/recipes`, {
       method: 'POST',
       body: JSON.stringify(data),
-    });
+    }));
   },
 
-  update: async (id: string, data: Omit<Partial<UpdateRecipeInput>, 'id'>) => {
-    return fetchAPI<Recipe>(`/api/recipes/${id}`, {
+  update: async (id: string, data: RecipeChanges) => {
+    return parseRecipe(await fetchAPI<RawRecipe>(`/api/recipes/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
-    });
+    }));
   },
 
   delete: async (id: string) => {
@@ -66,35 +85,36 @@ export const recipeApi = {
   },
 
   createFromUrl: async (url: string) => {
-    return fetchAPI<Recipe>(`/api/recipes/from-url`, {
+    return parseRecipe(await fetchAPI<RawRecipe>(`/api/recipes/from-url`, {
       method: 'POST',
       body: JSON.stringify({ url }),
-    });
+    }));
   },
 };
 
 // Menu API
 export const menuApi = {
   list: async () => {
-    return fetchAPI<Menu[]>(`/api/menus`);
+    return (await fetchAPI<RawMenu[]>(`/api/menus`)).map(parseMenu);
   },
 
   get: async (id: string) => {
-    return fetchAPI<MenuWithRecipes>(`/api/menus/${id}`);
+    const menu = await fetchAPI<RawMenuWithRecipes>(`/api/menus/${id}`);
+    return { ...parseMenu(menu), recipes: menu.recipes.map(parseRecipe) } satisfies MenuWithRecipes;
   },
 
-  create: async (data: Partial<Menu>) => {
-    return fetchAPI<Menu>(`/api/menus`, {
+  create: async (data: CreateMenuInput) => {
+    return parseMenu(await fetchAPI<RawMenu>(`/api/menus`, {
       method: 'POST',
       body: JSON.stringify(data),
-    });
+    }));
   },
 
-  update: async (id: string, data: Partial<Menu>) => {
-    return fetchAPI<Menu>(`/api/menus/${id}`, {
+  update: async (id: string, data: MenuChanges) => {
+    return parseMenu(await fetchAPI<RawMenu>(`/api/menus/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
-    });
+    }));
   },
 
   delete: async (id: string) => {
@@ -104,15 +124,15 @@ export const menuApi = {
   },
 
   addRecipe: async (menuId: string, recipeId: string) => {
-    return fetchAPI<Menu>(`/api/menus/${menuId}/recipes`, {
+    return parseMenu(await fetchAPI<RawMenu>(`/api/menus/${menuId}/recipes`, {
       method: 'POST',
       body: JSON.stringify({ recipeId }),
-    });
+    }));
   },
 
   removeRecipe: async (menuId: string, recipeId: string) => {
-    return fetchAPI<Menu>(`/api/menus/${menuId}/recipes/${recipeId}`, {
+    return parseMenu(await fetchAPI<RawMenu>(`/api/menus/${menuId}/recipes/${recipeId}`, {
       method: 'DELETE',
-    });
+    }));
   },
 };
