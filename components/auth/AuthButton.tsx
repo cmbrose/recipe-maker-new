@@ -12,10 +12,11 @@ import {
 import { toast } from 'sonner';
 import { ComponentProps, ReactNode } from 'react';
 
-interface AuthButtonProps extends ComponentProps<typeof Button> {
+interface AuthButtonProps extends Omit<ComponentProps<typeof Button>, 'onClick'> {
   children: ReactNode;
   requireAuth?: boolean;
   onAuthRequired?: () => void;
+  onClick?: React.MouseEventHandler<HTMLElement>;
   href?: string;
 }
 
@@ -37,7 +38,7 @@ export function AuthButton({
   const isAuthenticated = !!session;
   const shouldDisable = requireAuth && !isAuthenticated && !isLoading;
 
-  const handleClick = (e: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
+  const handleClick = (e: React.MouseEvent<HTMLElement>) => {
     if (shouldDisable) {
       e.preventDefault();
       e.stopPropagation();
@@ -57,7 +58,7 @@ export function AuthButton({
     }
 
     if (onClick) {
-      onClick(e as any);
+      onClick(e);
     }
   };
 

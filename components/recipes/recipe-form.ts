@@ -3,10 +3,10 @@ import type { UpdateRecipeInput } from '@/types/recipe';
 
 export const recipeSchema = z.object({
   name: z.string().min(1, 'Recipe name is required').max(200, 'Name is too long'),
-  prepTime: z.coerce.string().optional(),
-  cookTime: z.coerce.string().optional(),
-  totalTime: z.coerce.string().optional(),
-  servings: z.coerce.string().optional(),
+  prepTime: z.string().optional(),
+  cookTime: z.string().optional(),
+  totalTime: z.string().optional(),
+  servings: z.string().optional(),
   previewUrl: z.union([z.url(), z.literal('')]).optional(),
   source: z.union([z.url(), z.literal('')]).optional(),
   tags: z.array(z.string()),
