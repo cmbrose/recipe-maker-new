@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type KeyboardEvent, type Ref } from 'react';
+import Link from 'next/link';
 import { useTags } from '@/lib/hooks/useRecipes';
 
 interface TagAutocompleteProps {
@@ -23,7 +24,7 @@ export function TagAutocomplete({ value, onChange, onCommit, selected, label, pl
   const suggestions = (tags ?? []).filter(tag =>
     !selected.includes(tag) && tag.toLocaleLowerCase().includes(value.trim().toLocaleLowerCase())
   );
-  const visible = open && suggestions.length > 0;
+  const visible = open;
   const activeIndex = active < suggestions.length ? active : -1;
 
   const commit = (tag: string) => {
@@ -54,7 +55,22 @@ export function TagAutocomplete({ value, onChange, onCommit, selected, label, pl
   };
 
   return (
-    <div className="relative min-w-0 flex-1">
+    <div
+      className="relative min-w-0 flex-1"
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+          setActive(-1);
+        }
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          event.preventDefault();
+          setOpen(false);
+          setActive(-1);
+        }
+      }}
+    >
       <input
         ref={inputRef}
         type="text"
@@ -68,28 +84,32 @@ export function TagAutocomplete({ value, onChange, onCommit, selected, label, pl
         value={value}
         onChange={event => { onChange(event.target.value); setOpen(true); setActive(-1); }}
         onFocus={() => setOpen(true)}
-        onBlur={() => { setOpen(false); setActive(-1); }}
         onKeyDown={onKeyDown}
         className={className}
       />
       {visible && (
-        <ul id={id} role="listbox" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover text-popover-foreground shadow-md">
-          {suggestions.map((tag, index) => (
-            <li
-              key={tag}
-              id={`${id}-${index}`}
-              role="option"
-              aria-selected={index === activeIndex}
-              className={`cursor-pointer px-3 py-2 ${index === activeIndex ? 'bg-accent' : ''}`}
-              onPointerDown={event => event.preventDefault()}
-              onMouseDown={event => event.preventDefault()}
-              onMouseMove={() => setActive(index)}
-              onClick={() => commit(tag)}
-            >
-              {tag}
-            </li>
-          ))}
-        </ul>
+        <div className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover text-popover-foreground shadow-md">
+          <ul id={id} role="listbox" aria-label="Tag suggestions">
+            {suggestions.map((tag, index) => (
+              <li
+                key={tag}
+                id={`${id}-${index}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                className={`cursor-pointer px-3 py-2 ${index === activeIndex ? 'bg-accent' : ''}`}
+                onPointerDown={event => event.preventDefault()}
+                onMouseDown={event => event.preventDefault()}
+                onMouseMove={() => setActive(index)}
+                onClick={() => commit(tag)}
+              >
+                {tag}
+              </li>
+            ))}
+          </ul>
+          <Link href="/tags" className="block border-t px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent">
+            View all tags
+          </Link>
+        </div>
       )}
       {isError && <p role="status" className="text-sm text-destructive">Tag suggestions are unavailable.</p>}
     </div>

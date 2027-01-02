@@ -5,13 +5,12 @@ import { usePathname } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { BookOpen, House, LogIn, LogOut, NotebookTabs, Tag, User } from 'lucide-react';
+import { BookOpen, House, LogIn, LogOut, NotebookTabs, User } from 'lucide-react';
 
 const navItems = [
   { href: '/', label: 'Home', icon: House },
   { href: '/recipes', label: 'Recipes', icon: BookOpen },
   { href: '/menus', label: 'Menus', icon: NotebookTabs },
-  { href: '/tags', label: 'Tags', icon: Tag },
 ];
 
 export function MainNav() {

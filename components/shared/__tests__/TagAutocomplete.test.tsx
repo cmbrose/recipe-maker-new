@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { useState } from 'react';
 import { TagAutocomplete } from '../TagAutocomplete';
@@ -42,4 +42,30 @@ it('reports failed suggestions while allowing manual entry', () => {
   fireEvent.change(input, { target: { value: 'new tag' } });
   fireEvent.keyDown(input, { key: 'Enter' });
   expect(onCommit).toHaveBeenCalledWith('new tag');
+});
+
+it('provides a focusable management link below suggestions and closes after focus leaves', () => {
+  render(<Example onCommit={jest.fn()} />);
+  const input = screen.getByRole('combobox', { name: 'Tags' });
+  act(() => input.focus());
+  const link = screen.getByRole('link', { name: 'View all tags' });
+  expect(link).toHaveAttribute('href', '/tags');
+  expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(3);
+  expect(screen.getByRole('listbox').compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  act(() => link.focus());
+  expect(link).toHaveFocus();
+  expect(screen.getByRole('link', { name: 'View all tags' })).toBeInTheDocument();
+  act(() => link.blur());
+  expect(screen.queryByRole('link', { name: 'View all tags' })).not.toBeInTheDocument();
+});
+
+it('offers tag management when no suggestions match or loading fails', () => {
+  mockUseTags.mockReturnValue({ data: [], isError: false });
+  const { rerender } = render(<Example onCommit={jest.fn()} />);
+  const input = screen.getByRole('combobox', { name: 'Tags' });
+  fireEvent.focus(input);
+  expect(screen.getByRole('link', { name: 'View all tags' })).toHaveAttribute('href', '/tags');
+  mockUseTags.mockReturnValue({ isError: true });
+  rerender(<Example onCommit={jest.fn()} />);
+  expect(screen.getByRole('link', { name: 'View all tags' })).toBeInTheDocument();
 });
