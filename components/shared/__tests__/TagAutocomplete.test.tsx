@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { useState } from 'react';
 import { TagAutocomplete } from '../TagAutocomplete';
@@ -68,4 +68,20 @@ it('offers tag management when no suggestions match or loading fails', () => {
   mockUseTags.mockReturnValue({ isError: true });
   rerender(<Example onCommit={jest.fn()} />);
   expect(screen.getByRole('link', { name: 'View all tags' })).toBeInTheDocument();
+});
+
+it('keeps the menu open for pointer activation of the management link', () => {
+  render(<Example onCommit={jest.fn()} />);
+  const input = screen.getByRole('combobox', { name: 'Tags' });
+  act(() => input.focus());
+  const link = screen.getByRole('link', { name: 'View all tags' });
+  const pointer = createEvent.pointerDown(link, { bubbles: true, cancelable: true, pointerType: 'mouse' });
+  const mouse = createEvent.mouseDown(link, { bubbles: true, cancelable: true });
+  fireEvent(link, pointer);
+  fireEvent(link, mouse);
+  expect(pointer.defaultPrevented).toBe(true);
+  expect(mouse.defaultPrevented).toBe(true);
+  expect(input).toHaveFocus();
+  expect(link).toBeInTheDocument();
+  expect(link).toHaveAttribute('href', '/tags');
 });

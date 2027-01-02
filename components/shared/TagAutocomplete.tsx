@@ -106,7 +106,12 @@ export function TagAutocomplete({ value, onChange, onCommit, selected, label, pl
               </li>
             ))}
           </ul>
-          <Link href="/tags" className="block border-t px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent">
+          <Link
+            href="/tags"
+            className="block border-t px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent"
+            onPointerDown={event => event.preventDefault()}
+            onMouseDown={event => event.preventDefault()}
+          >
             View all tags
           </Link>
         </div>
