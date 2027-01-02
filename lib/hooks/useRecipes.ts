@@ -79,6 +79,9 @@ export function useCreateRecipe() {
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
       queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
     },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
+    },
   });
 }
 
@@ -93,6 +96,9 @@ export function useUpdateRecipe() {
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
       queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
       queryClient.invalidateQueries({ queryKey: menuKeys.all });
+    },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: recipeKeys.tags() });
     },
   });
 }
