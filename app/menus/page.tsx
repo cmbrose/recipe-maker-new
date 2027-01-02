@@ -31,7 +31,7 @@ export default function MenusPage() {
     );
   }
 
-  const menus = data?.menus || [];
+  const menus = data || [];
 
   return (
     <div className="space-y-6">

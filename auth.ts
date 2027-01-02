@@ -48,6 +48,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         return `/auth/error?error=${AuthError.ACCESS_DENIED}`;
       }
 
+      // eslint-disable-next-line no-console -- retain the successful sign-in audit log
       console.log(`✓ Sign-in allowed: ${user.email}`);
       return true;
     },

@@ -7,9 +7,9 @@
  */
 
 import { z } from 'zod';
-import { getRecipe, updateRecipe } from '@/lib/services/recipe-service';
+import { updateRecipe, RecipeNotFoundError, RecipeUpdateIndexError } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
-import type { IngredientGroup, UpdateRecipeInput } from '@/types/recipe';
+import type { UpdateRecipeInput } from '@/types/recipe';
 import { recipeBrowserUrlBuilder } from '../recipe-url';
 import { HttpUrlSchema } from '@/lib/utils/validation';
 
@@ -56,33 +56,6 @@ const updateRecipeSchema = z.object({
   noteUpdates: z.array(stringItemUpdateSchema).optional().describe('Update individual notes by zero-based index. Applied after full replacement if both are provided.'),
 });
 
-/** Apply index-based updates to a string array, returning a new array. */
-function applyStringUpdates(base: string[], updates: { index: number; value: string }[]): string[] {
-  const result = [...base];
-  for (const { index, value } of updates) {
-    if (index < 0 || index >= result.length) {
-      throw new Error(`Update index ${index} is out of bounds for array of length ${result.length}`);
-    }
-    result[index] = value;
-  }
-  return result;
-}
-
-/** Apply index-based updates to an ingredient group array, returning a new array. */
-function applyIngredientUpdates(
-  base: IngredientGroup[],
-  updates: { index: number; value: IngredientGroup }[]
-): IngredientGroup[] {
-  const result = [...base];
-  for (const { index, value } of updates) {
-    if (index < 0 || index >= result.length) {
-      throw new Error(`Update index ${index} is out of bounds for array of length ${result.length}`);
-    }
-    result[index] = value;
-  }
-  return result;
-}
-
 // Tool definition
 export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
   name: 'update_recipe',
@@ -94,62 +67,6 @@ export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
     'first, then the individual updates are applied on top of it.',
   inputSchema: updateRecipeSchema,
   handler: async (args) => {
-    // Fetch the existing recipe so we can apply partial updates
-    const existing = await getRecipe(args.id);
-    if (!existing) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({ error: 'Recipe not found.' }),
-          },
-        ],
-        isError: true,
-      };
-    }
-
-    // Resolve final array values:
-    // Start from the existing value, apply full replacement if provided, then individual updates.
-    let resolvedIngredients: IngredientGroup[];
-    let resolvedDirections: string[];
-    let resolvedTags: string[];
-    let resolvedNotes: string[];
-
-    try {
-      resolvedIngredients = args.ingredients
-        ? (args.ingredients as IngredientGroup[])
-        : existing.ingredients;
-      if (args.ingredientUpdates && args.ingredientUpdates.length > 0) {
-        resolvedIngredients = applyIngredientUpdates(resolvedIngredients, args.ingredientUpdates as { index: number; value: IngredientGroup }[]);
-      }
-
-      resolvedDirections = args.directions ?? existing.directions;
-      if (args.directionUpdates && args.directionUpdates.length > 0) {
-        resolvedDirections = applyStringUpdates(resolvedDirections, args.directionUpdates);
-      }
-
-      resolvedTags = args.tags ?? existing.tags;
-      if (args.tagUpdates && args.tagUpdates.length > 0) {
-        resolvedTags = applyStringUpdates(resolvedTags, args.tagUpdates);
-      }
-
-      resolvedNotes = args.notes ?? existing.notes;
-      if (args.noteUpdates && args.noteUpdates.length > 0) {
-        resolvedNotes = applyStringUpdates(resolvedNotes, args.noteUpdates);
-      }
-    } catch (err) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({ error: err instanceof Error ? err.message : 'Failed to apply updates' }),
-          },
-        ],
-        isError: true,
-      };
-    }
-
-    // Build the update input, only including scalar fields that were explicitly provided
     const input: UpdateRecipeInput = {
       id: args.id,
       ...(args.name !== undefined && { name: args.name }),
@@ -160,15 +77,28 @@ export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
       ...(args.sourceKind !== undefined && { sourceKind: args.sourceKind }),
       ...(args.previewUrl !== undefined && { previewUrl: args.previewUrl }),
       ...(args.source !== undefined && { source: args.source }),
-      // Always include resolved arrays (they default to the existing values above)
-      ingredients: resolvedIngredients,
-      directions: resolvedDirections,
-      tags: resolvedTags,
-      notes: resolvedNotes,
+      ...(args.ingredients !== undefined && { ingredients: args.ingredients }),
+      ...(args.directions !== undefined && { directions: args.directions }),
+      ...(args.tags !== undefined && { tags: args.tags }),
+      ...(args.notes !== undefined && { notes: args.notes }),
     };
 
     const urlForRecipe = recipeBrowserUrlBuilder();
-    const recipe = await updateRecipe(input);
+    let recipe;
+    try {
+      recipe = await updateRecipe(input, {
+        ingredientUpdates: args.ingredientUpdates,
+        directionUpdates: args.directionUpdates,
+        tagUpdates: args.tagUpdates,
+        noteUpdates: args.noteUpdates,
+      });
+    } catch (error) {
+      if (!(error instanceof RecipeNotFoundError) && !(error instanceof RecipeUpdateIndexError)) throw error;
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
+        isError: true,
+      };
+    }
 
     return {
       content: [

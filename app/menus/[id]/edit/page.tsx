@@ -4,7 +4,7 @@ import { use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MenuEditor, MenuFormValues } from '@/components/menus/MenuEditor';
-import { menuApi, recipeApi } from '@/lib/api/client';
+import { menuApi } from '@/lib/api/client';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,17 +23,6 @@ export default function EditMenuPage({ params }: PageProps) {
         queryKey: ['menus', id],
         queryFn: () => menuApi.get(id),
     });
-
-    // Fetch all recipes for the picker and to show selected recipes
-    const { data: recipesData } = useQuery({
-        queryKey: ['recipes'],
-        queryFn: () => recipeApi.list(),
-    });
-
-    // Get recipes that are in this menu
-    const menuRecipes = recipesData?.recipes.filter(r =>
-        menu?.recipeIds.includes(r.id)
-    ) || [];
 
     // Update mutation
     const updateMutation = useMutation({
@@ -106,8 +95,7 @@ export default function EditMenuPage({ params }: PageProps) {
 
                 <MenuEditor
                     menu={menu}
-                    recipes={menuRecipes}
-                    availableRecipes={recipesData?.recipes || []}
+                    recipes={menu.recipes}
                     onSave={async (data) => {
                         await updateMutation.mutateAsync(data);
                     }}

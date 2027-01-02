@@ -2,6 +2,9 @@
 
 Base URL: `http://localhost:3000/api`
 
+Write endpoints require an allowlisted Google session. The write examples show
+request bodies; supply a valid session cookie when running them.
+
 All responses follow a standard format:
 - Success: `{ "data": <response_data> }`
 - Error: `{ "error": "<error_type>", "message": "<error_message>", "details": <optional_details> }`
@@ -49,7 +52,7 @@ curl "http://localhost:3000/api/recipes?search=chicken&tags=dinner,quick&sort=cr
 ### Get Recipe
 **GET** `/recipes/:id`
 
-Get a single recipe by ID. Automatically marks the recipe as viewed.
+Get a single recipe by ID. Views from allowlisted signed-in users are marked as viewed.
 
 **Example:**
 ```bash
@@ -62,18 +65,18 @@ curl "http://localhost:3000/api/recipes/507f1f77bcf86cd799439011"
   "data": {
     "id": "507f1f77bcf86cd799439011",
     "name": "Fluffy Pancakes",
-    "prepTime": 10,
-    "cookTime": 15,
-    "totalTime": 25,
-    "servings": 4,
+    "prepTime": "10 mins",
+    "cookTime": "15 mins",
+    "totalTime": "25 mins",
+    "servings": "4",
     "ingredients": [
       {
         "name": "Dry Ingredients",
-        "items": ["2 cups all-purpose flour", "..."]
+        "ingredients": ["2 cups all-purpose flour", "..."]
       }
     ],
     "directions": [
-      { "step": 1, "text": "Mix all dry ingredients..." }
+      "Mix all dry ingredients..."
     ],
     "tags": ["breakfast", "easy"],
     "notes": [],
@@ -95,19 +98,19 @@ Create a new recipe manually.
 ```json
 {
   "name": "My Recipe",
-  "prepTime": 10,
-  "cookTime": 20,
-  "totalTime": 30,
-  "servings": 4,
+  "prepTime": "10 mins",
+  "cookTime": "20 mins",
+  "totalTime": "30 mins",
+  "servings": "4",
   "ingredients": [
     {
       "name": "Main Ingredients",
-      "items": ["1 cup flour", "2 eggs"]
+      "ingredients": ["1 cup flour", "2 eggs"]
     }
   ],
   "directions": [
-    { "step": 1, "text": "Mix ingredients..." },
-    { "step": 2, "text": "Cook..." }
+    "Mix ingredients...",
+    "Cook..."
   ],
   "sourceKind": "manual",
   "tags": ["dinner", "easy"],
@@ -122,8 +125,8 @@ curl -X POST "http://localhost:3000/api/recipes" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Test Recipe",
-    "ingredients": [{"items": ["1 cup flour"]}],
-    "directions": [{"step": 1, "text": "Mix"}],
+    "ingredients": [{"ingredients": ["1 cup flour"]}],
+    "directions": ["Mix"],
     "sourceKind": "manual"
   }'
 ```
@@ -145,6 +148,8 @@ curl -X POST "http://localhost:3000/api/recipes" \
 **PUT** `/recipes/:id`
 
 Update an existing recipe. All fields are optional except `id`.
+For optional text fields, omit a field to leave it unchanged or send an empty
+string to clear it.
 
 **Request Body:** (same as Create, but all fields optional)
 
@@ -152,7 +157,7 @@ Update an existing recipe. All fields are optional except `id`.
 ```bash
 curl -X PUT "http://localhost:3000/api/recipes/507f1f77bcf86cd799439011" \
   -H "Content-Type: application/json" \
-  -d '{"name": "Updated Name", "servings": 6}'
+  -d '{"name": "Updated Name", "servings": "6"}'
 ```
 
 **Response:** `200 OK`
@@ -184,7 +189,8 @@ curl -X DELETE "http://localhost:3000/api/recipes/507f1f77bcf86cd799439011"
 ### Create from URL
 **POST** `/recipes/from-url` (requires sign-in)
 
-Create a recipe by scraping a URL (stub - Phase 4).
+Create a recipe by scraping a supported URL. This operation requires a
+signed-in allowlisted user.
 
 **Request Body:**
 ```json
@@ -200,7 +206,7 @@ curl -X POST "http://localhost:3000/api/recipes/from-url" \
   -d '{"url": "https://budgetbytes.com/recipe/"}'
 ```
 
-**Response:** `501 Not Implemented` (Phase 4)
+**Response:** `201 Created` with the imported recipe.
 
 ---
 
@@ -561,12 +567,12 @@ curl -X POST http://localhost:3000/api/recipes \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Quick Omelette",
-    "prepTime": 5,
-    "cookTime": 5,
-    "servings": 1,
+    "prepTime": "5 mins",
+    "cookTime": "5 mins",
+    "servings": "1",
     "ingredients": [
       {
-        "items": [
+        "ingredients": [
           "2 eggs",
           "Salt and pepper",
           "1 tbsp butter"
@@ -574,9 +580,9 @@ curl -X POST http://localhost:3000/api/recipes \
       }
     ],
     "directions": [
-      {"step": 1, "text": "Beat eggs with salt and pepper"},
-      {"step": 2, "text": "Melt butter in pan over medium heat"},
-      {"step": 3, "text": "Pour eggs and cook until set"}
+      "Beat eggs with salt and pepper",
+      "Melt butter in pan over medium heat",
+      "Pour eggs and cook until set"
     ],
     "sourceKind": "manual",
     "tags": ["breakfast", "quick", "easy"]
@@ -601,21 +607,10 @@ curl "http://localhost:3000/api/recipes/search?q=tag:dinner+tag:quick+chicken"
 ### Create a menu
 ```bash
 # Get recipe IDs first
-RECIPE_IDS=$(curl -s "http://localhost:3000/api/recipes" | jq -r '.data.recipes[0:2] | .[].id' | tr '\n' ',' | sed 's/,$//')
+RECIPE_IDS=$(curl -s "http://localhost:3000/api/recipes" | jq -c '[.data.recipes[0:2][].id]')
 
 # Create menu
 curl -X POST http://localhost:3000/api/menus \
   -H "Content-Type: application/json" \
-  -d "{\"name\": \"My Test Menu\", \"recipeIds\": [\"$RECIPE_IDS\"]}"
+  -d "{\"name\": \"My Test Menu\", \"recipeIds\": $RECIPE_IDS}"
 ```
-
----
-
-## Next Steps
-
-- **Phase 4:** Implement recipe scraping from URLs
-- **Phase 5-6:** Build frontend UI components
-- **Phase 7:** Add real-time updates with Socket.io
-- **Phase 8-10:** Production deployment
-
-For more information, see [REWRITE_PLAN.md](../REWRITE_PLAN.md).

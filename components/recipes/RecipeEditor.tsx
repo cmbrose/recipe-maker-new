@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useForm, useFieldArray, Controller, useWatch, Control } from 'react-hook-form';
+import { useState, useEffect } from 'react';
+import { useForm, useFieldArray, Controller, useWatch, Control, UseFormSetValue } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from '@/lib/zod-client';
+import { recipeSchema, type RecipeFormValues } from './recipe-form';
 import { X, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,89 +29,33 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { Recipe } from '@/types/recipe';
 
-// Generic auto-expanding field array hook
-function useAutoExpandingFieldArray<T>({
+type StringListName = 'directions' | 'notes' | `ingredientGroups.${number}.ingredients`;
+
+function useAutoExpandingStringList({
     control,
     name,
-    newItemValue,
-    isEmpty,
+    setValue,
 }: {
     control: Control<RecipeFormValues>;
-    name: any;
-    newItemValue: T;
-    isEmpty: (item: T) => boolean;
+    name: StringListName;
+    setValue: UseFormSetValue<RecipeFormValues>;
 }) {
-    const { fields, append, remove } = useFieldArray({ control, name });
-    const items = useWatch({ control, name }) || [];
-    const inputRefs = useRef<(HTMLInputElement | HTMLTextAreaElement | null)[]>([]);
+    const items = useWatch({ control, name });
 
     useEffect(() => {
-        // Ensure at least one field exists
-        if (fields.length === 0) {
-            append(newItemValue);
-            return;
+        if (items && (items.length === 0 || items[items.length - 1].trim() !== '')) {
+            setValue(name, [...items, '']);
         }
+    }, [items, name, setValue]);
 
-        // Don't do anything if items hasn't caught up with fields yet
-        if (items.length === 0 && fields.length > 0) {
-            return;
-        }
+    const remove = (index: number) => {
+        if (items) setValue(name, items.filter((_, itemIndex) => itemIndex !== index), { shouldDirty: true, shouldValidate: true });
+    };
 
-        // Auto-expand when last item has content
-        const lastItem = items[items.length - 1];
-        if (lastItem !== undefined && !isEmpty(lastItem)) {
-            const activeElement = document.activeElement as HTMLInputElement | HTMLTextAreaElement;
-            const wasFieldFocused = inputRefs.current.includes(activeElement);
-
-            append(newItemValue);
-
-            if (wasFieldFocused) {
-                requestAnimationFrame(() => {
-                    activeElement?.focus();
-                });
-            }
-        }
-    }, [items, fields.length, append, newItemValue, isEmpty]);
-
-    return { fields, remove, inputRefs };
+    return { items: items ?? [], remove };
 }
 
-// Validation schema
-// Note: HTML inputs return strings, so we coerce to numbers where needed
-// The form handles conversion to proper types on submit
-// Custom validation ensures filtered arrays are not empty
-const recipeSchema = z.object({
-    name: z.string().min(1, 'Recipe name is required').max(200, 'Name is too long'),
-    prepTime: z.coerce.string().optional(),
-    cookTime: z.coerce.string().optional(),
-    totalTime: z.coerce.string().optional(),
-    servings: z.coerce.string().optional(),
-    previewUrl: z.union([z.url(), z.literal('')]).optional(),
-    source: z.union([z.url(), z.literal('')]).optional(),
-    tags: z.array(z.string()),
-    notes: z.array(z.string()),
-    ingredientGroups: z.array(
-        z.object({
-            name: z.string().optional(),
-            ingredients: z.array(z.string()),
-        })
-    ).refine(
-        (groups) => {
-            // Check if there's at least one group with at least one non-empty item
-            return groups.some(group => group.ingredients.some(item => item.trim() !== ''));
-        },
-        { message: 'At least one ingredient is required' }
-    ),
-    directions: z.array(z.string()).refine(
-        (directions) => {
-            // Check if there's at least one non-empty direction
-            return directions.some(dir => dir.trim() !== '');
-        },
-        { message: 'At least one direction is required' }
-    ),
-});
-
-export type RecipeFormValues = z.infer<typeof recipeSchema>;
+export type { RecipeFormValues } from './recipe-form';
 
 interface RecipeEditorProps {
     recipe?: Recipe;
@@ -121,30 +65,27 @@ interface RecipeEditorProps {
 }
 
 // Separate component for ingredient items to avoid Rules of Hooks violation
-function IngredientGroupItems({ control, groupIndex }: { control: Control<RecipeFormValues>; groupIndex: number }) {
-    const { fields, remove, inputRefs } = useAutoExpandingFieldArray({
+function IngredientGroupItems({ control, setValue, groupIndex }: { control: Control<RecipeFormValues>; setValue: UseFormSetValue<RecipeFormValues>; groupIndex: number }) {
+    const { items, remove } = useAutoExpandingStringList({
         control,
-        name: `ingredientGroups.${groupIndex}.ingredients` as any,
-        newItemValue: '',
-        isEmpty: (item: string) => item.trim() === '',
+        setValue,
+        name: `ingredientGroups.${groupIndex}.ingredients`,
     });
 
     return (
         <>
-            {fields.map((item, itemIndex) => (
-                <div key={item.id} className="flex items-center gap-2">
+            {items.map((_, itemIndex) => (
+                <div key={itemIndex} className="flex items-center gap-2">
                     <Controller
                         control={control}
-                        name={`ingredientGroups.${groupIndex}.ingredients.${itemIndex}` as any}
+                        name={`ingredientGroups.${groupIndex}.ingredients.${itemIndex}`}
                         render={({ field }) => (
                             <Input
                                 placeholder="e.g., 2 cups flour"
                                 value={field.value || ''}
                                 onChange={field.onChange}
                                 className="flex-1"
-                                ref={(el) => {
-                                    inputRefs.current[itemIndex] = el;
-                                }}
+                                ref={field.ref}
                             />
                         )}
                     />
@@ -153,6 +94,7 @@ function IngredientGroupItems({ control, groupIndex }: { control: Control<Recipe
                         variant="ghost"
                         size="sm"
                         onClick={() => remove(itemIndex)}
+                        aria-label={`Remove ingredient ${itemIndex + 1}`}
                         className="shrink-0"
                     >
                         <X className="h-4 w-4" />
@@ -170,10 +112,7 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
 
     // Initialize form with existing recipe data or defaults
     const form = useForm<RecipeFormValues>({
-        // Type assertion needed due to React Hook Form + Zod complex type inference limitations
-        // See: https://github.com/react-hook-form/resolvers/issues/271
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        resolver: zodResolver(recipeSchema) as any,
+        resolver: zodResolver(recipeSchema),
         defaultValues: recipe
             ? {
                 name: recipe.name,
@@ -210,43 +149,33 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
 
     // Use useWatch to avoid React Compiler warnings
     const tags = useWatch({ control: form.control, name: 'tags' }) || [];
-    const ingredientGroups = useWatch({ control: form.control, name: 'ingredientGroups' }) || [];
-    const directions = useWatch({ control: form.control, name: 'directions' }) || [];
+    const ingredientGroups = useWatch({ control: form.control, name: 'ingredientGroups' });
+    const directions = useWatch({ control: form.control, name: 'directions' });
 
     // Trigger validation when ingredients or directions change
     useEffect(() => {
         form.trigger(['ingredientGroups', 'directions']);
     }, [ingredientGroups, directions, form]);
 
-    const { fields: directionFields, remove: removeDirection, inputRefs: directionInputRefs } = useAutoExpandingFieldArray({
+    const { items: directionFields, remove: removeDirection } = useAutoExpandingStringList({
         control: form.control,
+        setValue: form.setValue,
         name: 'directions',
-        newItemValue: '',
-        isEmpty: (item: string) => item.trim() === '',
     });
 
-    const { fields: noteFields, remove: removeNote, inputRefs: noteInputRefs } = useAutoExpandingFieldArray({
+    const { items: noteFields, remove: removeNote } = useAutoExpandingStringList({
         control: form.control,
+        setValue: form.setValue,
         name: 'notes',
-        newItemValue: '',
-        isEmpty: (item: string) => item.trim() === '',
     });
 
     const handleSubmit = async (data: RecipeFormValues) => {
         try {
             setSubmitError(null);
 
-            // Convert empty strings to undefined for optional fields
-            // Numeric fields are already coerced by Zod
             // Filter out empty items from arrays
             const cleanData = {
                 ...data,
-                prepTime: data.prepTime === '' ? undefined : data.prepTime,
-                cookTime: data.cookTime === '' ? undefined : data.cookTime,
-                totalTime: data.totalTime === '' ? undefined : data.totalTime,
-                servings: data.servings === '' ? undefined : data.servings,
-                previewUrl: data.previewUrl === '' ? undefined : data.previewUrl,
-                source: data.source === '' ? undefined : data.source,
                 ingredientGroups: data.ingredientGroups
                     .map(group => ({
                         ...group,
@@ -443,13 +372,14 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                                             variant="ghost"
                                             size="sm"
                                             onClick={() => removeGroup(groupIndex)}
+                                            aria-label={`Remove ingredient group ${groupIndex + 1}`}
                                         >
                                             <Trash2 className="h-4 w-4" />
                                         </Button>
                                     )}
                                 </div>
 
-                                <IngredientGroupItems control={form.control} groupIndex={groupIndex} />
+                                <IngredientGroupItems control={form.control} setValue={form.setValue} groupIndex={groupIndex} />
                             </div>
                         ))}
                     </div>
@@ -463,11 +393,11 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                             </div>
                         )}
 
-                        {directionFields.map((direction, index) => (
-                            <div key={direction.id} className="space-y-2">
+                        {directionFields.map((_, index) => (
+                            <div key={index} className="space-y-2">
                                 <FormField
                                     control={form.control}
-                                    name={`directions.${index}` as any}
+                                    name={`directions.${index}`}
                                     render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Step {index + 1}</FormLabel>
@@ -477,9 +407,6 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                                                         placeholder="Describe this step..."
                                                         className="flex-1"
                                                         {...field}
-                                                        ref={(el) => {
-                                                            directionInputRefs.current[index] = el;
-                                                        }}
                                                     />
                                                 </FormControl>
                                                 <Button
@@ -487,6 +414,7 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                                                     variant="ghost"
                                                     size="sm"
                                                     onClick={() => removeDirection(index)}
+                                                    aria-label={`Remove direction ${index + 1}`}
                                                     className="shrink-0"
                                                 >
                                                     <X className="h-4 w-4" />
@@ -543,20 +471,17 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                     {/* Notes */}
                     <div className="space-y-4">
                         <h2 className="text-2xl font-bold">Notes</h2>
-                        {noteFields.map((note, index) => (
-                            <div key={note.id} className="flex items-center gap-2">
+                        {noteFields.map((_, index) => (
+                            <div key={index} className="flex items-center gap-2">
                                 <FormField
                                     control={form.control}
-                                    name={`notes.${index}` as any}
+                                    name={`notes.${index}`}
                                     render={({ field }) => (
                                         <FormItem className="flex-1">
                                             <FormControl>
                                                 <Input
                                                     placeholder="Add a note..."
                                                     {...field}
-                                                    ref={(el) => {
-                                                        noteInputRefs.current[index] = el;
-                                                    }}
                                                 />
                                             </FormControl>
                                         </FormItem>
@@ -567,6 +492,7 @@ export function RecipeEditor({ recipe, onSave, onDelete, isLoading }: RecipeEdit
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => removeNote(index)}
+                                    aria-label={`Remove note ${index + 1}`}
                                     className="shrink-0"
                                 >
                                     <X className="h-4 w-4" />

@@ -1,4 +1,5 @@
 // Menu type definitions
+import type { Recipe } from './recipe';
 
 /**
  * Menu entity - collection of recipes
@@ -9,6 +10,10 @@ export interface Menu {
   recipeIds: string[];
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface MenuWithRecipes extends Menu {
+  recipes: Recipe[];
 }
 
 /**

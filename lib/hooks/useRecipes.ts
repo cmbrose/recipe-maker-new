@@ -7,6 +7,7 @@ export const recipeKeys = {
   all: ['recipes'] as const,
   lists: () => [...recipeKeys.all, 'list'] as const,
   list: (filters: RecipeFilters) => [...recipeKeys.lists(), filters] as const,
+  infinite: (filters: RecipeFilters) => [...recipeKeys.lists(), 'infinite', filters] as const,
   details: () => [...recipeKeys.all, 'detail'] as const,
   detail: (id: string) => [...recipeKeys.details(), id] as const,
 };
@@ -19,9 +20,10 @@ export function useRecipes(filters: RecipeFilters = {}) {
   });
 }
 
-export function useInfiniteRecipes(filters: RecipeFilters = {}, limit = 20) {
+export function useInfiniteRecipes(filters: RecipeFilters = {}, limit = 20, enabled = true) {
   return useInfiniteQuery({
-    queryKey: recipeKeys.list({ ...filters, limit }),
+    queryKey: recipeKeys.infinite({ ...filters, limit }),
+    enabled,
     queryFn: ({ pageParam }: { pageParam: number }) =>
       recipeApi.list({ ...filters, page: pageParam, limit }),
     getNextPageParam: (lastPage) => {

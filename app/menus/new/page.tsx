@@ -1,21 +1,15 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MenuEditor, type MenuFormValues } from '@/components/menus/MenuEditor';
-import { menuApi, recipeApi } from '@/lib/api/client';
+import { menuApi } from '@/lib/api/client';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { toast } from 'sonner';
 
 export default function NewMenuPage() {
     const router = useRouter();
     const queryClient = useQueryClient();
-
-    // Fetch all recipes for the picker
-    const { data: recipesData } = useQuery({
-        queryKey: ['recipes'],
-        queryFn: () => recipeApi.list(),
-    });
 
     const createMutation = useMutation({
         mutationFn: (data: MenuFormValues) => {
@@ -47,7 +41,6 @@ export default function NewMenuPage() {
                 </div>
 
                 <MenuEditor
-                    availableRecipes={recipesData?.recipes || []}
                     onSave={async (data) => {
                         await createMutation.mutateAsync(data);
                     }}

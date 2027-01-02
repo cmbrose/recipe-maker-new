@@ -4,9 +4,9 @@ import { use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RecipeEditor, type RecipeFormValues } from '@/components/recipes/RecipeEditor';
+import { recipeFormToUpdate } from '@/components/recipes/recipe-form';
 import { recipeApi } from '@/lib/api/client';
 import { RequireAuth } from '@/components/auth/RequireAuth';
-import type { IngredientGroup } from '@/types/recipe';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -28,20 +28,7 @@ export default function EditRecipePage({ params }: PageProps) {
     // Update mutation
     const updateMutation = useMutation({
         mutationFn: (data: RecipeFormValues) => {
-            const recipeData = {
-                name: data.name,
-                prepTime: data.prepTime || undefined,
-                cookTime: data.cookTime || undefined,
-                totalTime: data.totalTime || undefined,
-                servings: data.servings || undefined,
-                ingredients: data.ingredientGroups as IngredientGroup[],
-                directions: data.directions,
-                previewUrl: data.previewUrl || undefined,
-                source: data.source || undefined,
-                tags: data.tags || [],
-                notes: data.notes || [],
-            };
-            return recipeApi.update(id, recipeData);
+            return recipeApi.update(id, recipeFormToUpdate(data));
         },
         onSuccess: (updatedRecipe) => {
             // Update the cache
