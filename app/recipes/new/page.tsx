@@ -1,47 +1,34 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RecipeEditor, type RecipeFormValues } from '@/components/recipes/RecipeEditor';
-import { recipeApi } from '@/lib/api/client';
+import { useCreateRecipe } from '@/lib/hooks/useRecipes';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import type { IngredientGroup } from '@/types/recipe';
 import { toast } from 'sonner';
 
 export default function NewRecipePage() {
     const router = useRouter();
-    const queryClient = useQueryClient();
-
-    const createMutation = useMutation({
-        mutationFn: (data: RecipeFormValues) => {
-            // Transform form data to match API structure
-            const recipeData = {
-                name: data.name,
-                prepTime: data.prepTime || undefined,
-                cookTime: data.cookTime || undefined,
-                totalTime: data.totalTime || undefined,
-                servings: data.servings || undefined,
-                ingredients: data.ingredientGroups as IngredientGroup[],
-                directions: data.directions,
-                previewUrl: data.previewUrl || undefined,
-                source: data.source || undefined,
-                sourceKind: 'manual' as const,
-                tags: data.tags || [],
-                notes: data.notes || [],
-            };
-            return recipeApi.create(recipeData);
-        },
-        onSuccess: (recipe) => {
-            // Invalidate queries to refresh lists
-            queryClient.invalidateQueries({ queryKey: ['recipes'] });
-
-            toast.success('Recipe created successfully!');
-
-            // Redirect to the new recipe
-            router.push(`/recipes/${recipe.id}`);
-        },
-        // Remove onError to let RecipeEditor handle errors
-    });
+    const createMutation = useCreateRecipe();
+    const save = async (data: RecipeFormValues) => {
+        const recipeData = {
+            name: data.name,
+            prepTime: data.prepTime || undefined,
+            cookTime: data.cookTime || undefined,
+            totalTime: data.totalTime || undefined,
+            servings: data.servings || undefined,
+            ingredients: data.ingredientGroups as IngredientGroup[],
+            directions: data.directions,
+            previewUrl: data.previewUrl || undefined,
+            source: data.source || undefined,
+            sourceKind: 'manual' as const,
+            tags: data.tags || [],
+            notes: data.notes || [],
+        };
+        const recipe = await createMutation.mutateAsync(recipeData);
+        toast.success('Recipe created successfully!');
+        router.push(`/recipes/${recipe.id}`);
+    };
 
     return (
         <RequireAuth>
@@ -54,9 +41,7 @@ export default function NewRecipePage() {
                 </div>
 
                 <RecipeEditor
-                    onSave={async (data) => {
-                        await createMutation.mutateAsync(data);
-                    }}
+                    onSave={save}
                     isLoading={createMutation.isPending}
                 />
             </div>

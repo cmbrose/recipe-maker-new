@@ -2,10 +2,9 @@
 
 import { use } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RecipeEditor, type RecipeFormValues } from '@/components/recipes/RecipeEditor';
 import { recipeFormToUpdate } from '@/components/recipes/recipe-form';
-import { recipeApi } from '@/lib/api/client';
+import { useRecipe, useUpdateRecipe, useDeleteRecipe } from '@/lib/hooks/useRecipes';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -17,45 +16,20 @@ interface PageProps {
 export default function EditRecipePage({ params }: PageProps) {
     const { id } = use(params);
     const router = useRouter();
-    const queryClient = useQueryClient();
+    const { data: recipe, isLoading } = useRecipe(id);
+    const updateMutation = useUpdateRecipe();
+    const deleteMutation = useDeleteRecipe();
 
-    // Fetch the recipe
-    const { data: recipe, isLoading } = useQuery({
-        queryKey: ['recipes', id],
-        queryFn: () => recipeApi.get(id),
-    });
-
-    // Update mutation
-    const updateMutation = useMutation({
-        mutationFn: (data: RecipeFormValues) => {
-            return recipeApi.update(id, recipeFormToUpdate(data));
-        },
-        onSuccess: (updatedRecipe) => {
-            // Update the cache
-            queryClient.setQueryData(['recipes', id], updatedRecipe);
-            queryClient.invalidateQueries({ queryKey: ['recipes'] });
-
-            toast.success('Recipe updated successfully!');
-
-            // Redirect to the recipe detail page
-            router.push(`/recipes/${id}`);
-        },
-        // Remove onError to let RecipeEditor handle errors
-    });
-
-    // Delete mutation
-    const deleteMutation = useMutation({
-        mutationFn: () => recipeApi.delete(id),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['recipes'] });
-
-            toast.success('Recipe deleted successfully!');
-
-            // Redirect to recipes list
-            router.push('/recipes');
-        },
-        // Remove onError to let RecipeEditor handle errors
-    });
+    const save = async (data: RecipeFormValues) => {
+        await updateMutation.mutateAsync({ id, data: recipeFormToUpdate(data) });
+        toast.success('Recipe updated successfully!');
+        router.push(`/recipes/${id}`);
+    };
+    const remove = async () => {
+        await deleteMutation.mutateAsync(id);
+        toast.success('Recipe deleted successfully!');
+        router.push('/recipes');
+    };
 
     if (isLoading) {
         return (
@@ -93,12 +67,8 @@ export default function EditRecipePage({ params }: PageProps) {
 
                 <RecipeEditor
                     recipe={recipe}
-                    onSave={async (data) => {
-                        await updateMutation.mutateAsync(data);
-                    }}
-                    onDelete={async () => {
-                        await deleteMutation.mutateAsync();
-                    }}
+                    onSave={save}
+                    onDelete={remove}
                     isLoading={updateMutation.isPending || deleteMutation.isPending}
                 />
             </div>

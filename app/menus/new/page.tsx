@@ -1,34 +1,24 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MenuEditor, type MenuFormValues } from '@/components/menus/MenuEditor';
-import { menuApi } from '@/lib/api/client';
+import { useCreateMenu } from '@/lib/hooks/useMenus';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { toast } from 'sonner';
 
 export default function NewMenuPage() {
     const router = useRouter();
-    const queryClient = useQueryClient();
-
-    const createMutation = useMutation({
-        mutationFn: (data: MenuFormValues) => {
-            return menuApi.create({
-                name: data.name,
-                recipeIds: data.recipeIds || [],
-            });
-        },
-        onSuccess: (menu) => {
-            queryClient.invalidateQueries({ queryKey: ['menus'] });
-
+    const createMutation = useCreateMenu();
+    const save = async (data: MenuFormValues) => {
+        try {
+            const menu = await createMutation.mutateAsync({ name: data.name, recipeIds: data.recipeIds || [] });
             toast.success('Menu created successfully!');
-
             router.push(`/menus/${menu.id}`);
-        },
-        onError: (error: Error) => {
-            toast.error(`Failed to create menu: ${error.message}`);
-        },
-    });
+        } catch (error) {
+            toast.error(`Failed to create menu: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            throw error;
+        }
+    };
 
     return (
         <RequireAuth>
@@ -41,9 +31,7 @@ export default function NewMenuPage() {
                 </div>
 
                 <MenuEditor
-                    onSave={async (data) => {
-                        await createMutation.mutateAsync(data);
-                    }}
+                    onSave={save}
                     isLoading={createMutation.isPending}
                 />
             </div>

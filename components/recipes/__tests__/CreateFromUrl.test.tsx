@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CreateFromUrl, importCallbackUrl } from '../CreateFromUrl';
 import NewFromUrlPage from '@/app/recipes/new/from-url/page';
 import { useSession } from 'next-auth/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn(),
@@ -12,6 +13,9 @@ jest.mock('next/navigation', () => ({
 }));
 
 const mockUseSession = jest.mocked(useSession);
+const withClient = (element: React.ReactNode) => (
+  <QueryClientProvider client={new QueryClient()}>{element}</QueryClientProvider>
+);
 
 describe('recipe URL import', () => {
   const recipeUrl = 'https://example.com/recipe?a=1&b=two%20words#step';
@@ -36,7 +40,7 @@ describe('recipe URL import', () => {
       const fetchSpy = jest.spyOn(global, 'fetch');
       try {
         const page = await NewFromUrlPage({ searchParams: Promise.resolve({ url: recipeUrl }) });
-        const html = renderToStaticMarkup(page);
+        const html = renderToStaticMarkup(withClient(page));
         expect(html).toContain('value="https://example.com/recipe?a=1&amp;b=two%20words#step"');
         expect(fetchSpy).not.toHaveBeenCalled();
         if (status === 'unauthenticated') {
@@ -58,11 +62,11 @@ describe('recipe URL import', () => {
   it('does not use ambiguous repeated URL parameters', async () => {
     mockUseSession.mockReturnValue({ data: null, status: 'unauthenticated', update: jest.fn() });
     const page = await NewFromUrlPage({ searchParams: Promise.resolve({ url: ['one', 'two'] }) });
-    expect(renderToStaticMarkup(page)).toContain('value=""');
+    expect(renderToStaticMarkup(withClient(page))).toContain('value=""');
   });
 
   it('allows an empty form without a URL parameter', () => {
     mockUseSession.mockReturnValue({ data: null, status: 'unauthenticated', update: jest.fn() });
-    expect(renderToStaticMarkup(<CreateFromUrl />)).toContain('value=""');
+    expect(renderToStaticMarkup(withClient(<CreateFromUrl />))).toContain('value=""');
   });
 });
