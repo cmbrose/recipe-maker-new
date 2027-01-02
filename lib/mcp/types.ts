@@ -3,29 +3,18 @@
  */
 
 import { z } from 'zod';
+import type { CallToolResult, JSONRPCRequest, JSONRPCResponse } from '@modelcontextprotocol/server';
 
 // MCP Protocol Types
-export interface MCPRequest {
-  jsonrpc: '2.0';
-  id?: string | number;
-  method: string;
-  params?: any;
-}
-
-export interface MCPResponse {
-  jsonrpc: '2.0';
-  id?: string | number;
-  result?: any;
-  error?: {
-    code: number;
-    message: string;
-    data?: any;
-  };
-}
+export type MCPRequest = JSONRPCRequest;
+export type MCPResponse = JSONRPCResponse;
+export type MCPToolResult = Omit<CallToolResult, 'content'> & {
+  content: Extract<CallToolResult['content'][number], { type: 'text' }>[];
+};
 
 export interface MCPTool<TSchema extends z.ZodType> {
   name: string;
   description: string;
   inputSchema: TSchema;
-  handler: (args: z.infer<TSchema>) => Promise<any>;
+  handler: (args: z.infer<TSchema>) => Promise<MCPToolResult>;
 }

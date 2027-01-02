@@ -30,20 +30,19 @@ export function startRequestLogging() {
 
       const durationMs = Math.round(performance.now() - start);
       const { headers } = request;
-      console.log(
-        JSON.stringify({
-          type: 'request',
-          id,
-          method: request.method,
-          path: redactUrl(path),
-          status: response.statusCode,
-          aborted: !response.writableFinished,
-          durationMs,
-          ip: clientIp(headers['x-forwarded-for'] as string | undefined),
-          userAgent: headers['user-agent']?.slice(0, 300),
-          user: await sessionEmail(headers.cookie),
-        })
-      );
+      const logEntry = {
+        type: 'request',
+        id,
+        method: request.method,
+        path: redactUrl(path),
+        status: response.statusCode,
+        aborted: !response.writableFinished,
+        durationMs,
+        ip: clientIp(headers['x-forwarded-for'] as string | undefined),
+        userAgent: headers['user-agent']?.slice(0, 300),
+        user: await sessionEmail(headers.cookie),
+      };
+      process.stdout.write(`${JSON.stringify(logEntry)}\n`);
     });
   });
 }

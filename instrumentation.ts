@@ -10,7 +10,7 @@ export async function register() {
     const connectionString = process.env.APPLICATIONINSIGHTS_CONNECTION_STRING;
     
     if (connectionString) {
-      console.log('[Instrumentation] Setting up Application Insights...');
+      process.stdout.write('[Instrumentation] Setting up Application Insights...\n');
       
       try {
         const { useAzureMonitor: startAzureMonitor } = await import('@azure/monitor-opentelemetry');
@@ -22,7 +22,7 @@ export async function register() {
           samplingRatio: 1.0, // 100% sampling for debugging, reduce in production
         });
         
-        console.log('[Instrumentation] Application Insights configured successfully');
+        process.stdout.write('[Instrumentation] Application Insights configured successfully\n');
       } catch (error) {
         console.error('[Instrumentation] Failed to configure Application Insights:', error);
       }
