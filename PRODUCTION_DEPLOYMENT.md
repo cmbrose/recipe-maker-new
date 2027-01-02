@@ -39,9 +39,9 @@ database with `Authorization: Bearer <DATABASE_HEALTH_PROBE_TOKEN>`; it returns
 401 for a missing or incorrect token and 503 for invalid/missing token
 configuration. Avoid exposing the token in shell history, URLs or logs.
 
-The workflow looks up the connection string of the existing
-`recipe-maker-insights` Application Insights component and supplies it to the
-Container App as `APPLICATIONINSIGHTS_CONNECTION_STRING` via a secret.
+The workflow looks up the connection string of the configured Application
+Insights component and supplies it to the Container App as
+`APPLICATIONINSIGHTS_CONNECTION_STRING` via a secret.
 The Node.js server enables Azure Monitor when that variable is present.
 The lookup tolerates failure and emits an empty value, so a successful lookup
 and subsequent telemetry must be verified; do not assume deployment alone

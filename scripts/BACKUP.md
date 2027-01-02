@@ -17,14 +17,14 @@ each blob back, compares the source again, and writes `manifest.json` last.
 Only treat prefixes with a verified manifest and matching collection files as
 complete backups. It is **not an atomic multi-container snapshot**.
 
-The last recorded deployment had a daily `recipe-maker-nosql-backup` job at
-09:30 UTC, with failure and missed-run alerts; alert delivery had not been
-tested. Confirm the schedule, target database, most recent successful backup,
-and notification delivery rather than assuming this historical configuration
-is still current. Keep backups independently protected from app deletion or
-compromise, and test recovery.
+The last recorded deployment had a daily backup job with failure and
+missed-run alerts; alert delivery had not been tested. Confirm the schedule,
+target database, most recent successful backup, and notification delivery
+rather than assuming this historical configuration is still current. Keep
+backups independently protected from app deletion or compromise, and test
+recovery.
 
-At cutover the `recipe-maker-nosql-prod` account was serverless with continuous
+At cutover the production NoSQL account was serverless with continuous
 seven-day backup and a CanNotDelete lock, which does not protect documents
 against deletion. The backup identity had database-scoped read and Blob
 read/write (not delete). The backup storage account had versioning and 90-day
@@ -34,10 +34,10 @@ the current retention and access policies in Azure.
 
 ## Restore drill
 
-`restore-nosql-backup.js` reads the fixed `nosql-production-backups` Blob
-container and the production NoSQL account. It uses the logged-in Azure CLI
-identity for Blob reads and NoSQL access. The script requires `--apply` and a
-timestamp `BACKUP_PREFIX` such as `2026-12-31T21-38-37-558Z`; there is no
+`restore-nosql-backup.js` reads the Blob container and NoSQL account hardcoded
+in the script. It uses the logged-in Azure CLI identity for Blob reads and
+NoSQL access. The script requires `--apply` and a
+timestamp `BACKUP_PREFIX` in `YYYY-MM-DDTHH-mm-ss-SSSZ` format; there is no
 dry-run mode. It validates the manifest, checksums and counts, then compares
 all target containers before inserting missing documents and verifying them.
 It refuses to overwrite different or unexpected documents. A partial restore
@@ -53,8 +53,8 @@ Before running:
    containers with `/id` partition keys and grant the CLI identity scoped
    NoSQL write and Blob read permissions. Verify the target is not live.
 3. Explicitly set the target. Without `NOSQL_RESTORE_DATABASE` the script
-   defaults to `recipe-maker-restore-drill`, **not** the historical
-   `recipe-maker-restore-prod20261231` database.
+   uses its hardcoded default drill database, which may already contain data.
+   Inspect the script and target before running.
 
 ```bash
 BACKUP_PREFIX='<verified-backup-prefix>' \
@@ -70,17 +70,14 @@ requires a separate, approved cutover plan and validation.
 
 ## Historical cutover record
 
-On 2026-12-31, the recorded live database was
-`recipe-maker-cutover-live20261231`. The frozen backup
-`2026-12-31T21-38-37-558Z` was restored and compared in
-`recipe-maker-restore-prod20261231` (410 recipes, two menus, five allowlisted
-users); a post-reopen backup was independently checked by checksum and count.
-The restore databases were retained. These counts and names are historical,
-not instructions to reuse the target.
+At cutover, a frozen backup was restored and compared in a separate drill
+database (410 recipes, two menus, five allowlisted users); a post-reopen
+backup was independently checked by checksum and count. The restore
+databases were retained. These counts are historical, not instructions to
+reuse a target.
 
 The prior Azure SQL server, Mongo accounts and backup jobs were recorded as
-deleted after validation. Historical Mongo EJSON backups remain in
-`cosmos-production-backups` and SQL JSON exports in `sql-production-backups`;
-Mongo backups retain two excluded legacy menus. Migration and recovery
-tooling is in Git history at `50069e2` (Mongo importer at `d1acdb5`).
+deleted after validation. Historical Mongo EJSON backups and SQL JSON exports
+were retained; Mongo backups retain two excluded legacy menus. Migration and
+recovery tooling is in Git history at `50069e2` (Mongo importer at `d1acdb5`).
 Backups may contain data affected by the historical compromise.
