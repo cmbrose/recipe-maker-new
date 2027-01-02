@@ -34,7 +34,7 @@ describe('recipe URL import', () => {
     async (status) => {
       mockUseSession.mockReturnValue(
         status === 'authenticated'
-          ? { data: { user: { id: 'test-user' }, expires: '2099-01-01' }, status, update: jest.fn() }
+          ? { data: { user: { id: 'test-user' }, expires: '2099-01-01T00:00:00.000Z' }, status, update: jest.fn() }
           : { data: null, status, update: jest.fn() }
       );
       const fetchSpy = jest.spyOn(global, 'fetch');

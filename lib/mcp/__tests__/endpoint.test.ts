@@ -166,7 +166,8 @@ it('rejects missing scope and expired tokens before dispatch', async () => {
 it('serves all tools to a non-Claude SDK client and permits authenticated writes', async () => {
   const recipeId = 'a'.repeat(24);
   const recipe: Recipe = {
-    id: recipeId, name: 'Soup', ingredients: [], directions: [], sourceKind: 'manual',
+    id: recipeId, name: 'Soup', ingredients: [{ ingredients: ['1 cup lentils'] }],
+    directions: ['Simmer until tender.'], sourceKind: 'manual',
     tags: [], notes: [], createdAt: new Date(), updatedAt: new Date(),
   };
   jest.mocked(createRecipe).mockResolvedValue(recipe);

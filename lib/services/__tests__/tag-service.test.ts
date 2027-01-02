@@ -12,7 +12,17 @@ const list = jest.mocked(listDocuments);
 const mutate = jest.mocked(mutateDocument);
 const remove = jest.mocked(deleteDocument);
 const date = new Date('2024-01-01');
-const recipe: Recipe = { id: '1'.repeat(24), name: 'Soup', tags: ['old', 'keep'], notes: [], ingredients: [], directions: [], sourceKind: 'manual', createdAt: date, updatedAt: date };
+const recipe: Recipe = {
+  id: '1'.repeat(24),
+  name: 'Soup',
+  tags: ['old', 'keep'],
+  notes: [],
+  ingredients: [{ ingredients: ['1 cup lentils'] }],
+  directions: ['Simmer until tender.'],
+  sourceKind: 'manual',
+  createdAt: date,
+  updatedAt: date,
+};
 
 beforeEach(() => jest.resetAllMocks());
 
@@ -44,7 +54,8 @@ it('removes a tag from matching recipes without losing concurrent edits, then re
   const marker = { id: '0'.repeat(24), kind: 'initialized', createdAt: date };
   get.mockResolvedValueOnce(marker).mockResolvedValueOnce(null);
   list.mockResolvedValue([recipe]);
-  mutate.mockImplementation(async (_collection, _id, fn) => fn({ ...recipe, name: 'Concurrent edit', tags: ['old', 'new'] } as never));
+  const concurrentRecipe: Recipe = { ...recipe, name: 'Concurrent edit', tags: ['old', 'new'] };
+  mutate.mockImplementation(async (_collection, _id, fn) => fn(concurrentRecipe));
   await removeTag('old');
   const result = await mutate.mock.results[0].value;
   expect(result).toMatchObject({ name: 'Concurrent edit', tags: ['new'] });
@@ -57,7 +68,7 @@ it('preserves the catalog entry on partial failure so deletion can be retried', 
   const marker = { id: '0'.repeat(24), kind: 'initialized', createdAt: date };
   get.mockResolvedValueOnce(marker).mockResolvedValueOnce(null).mockResolvedValueOnce(marker).mockResolvedValueOnce(null);
   list.mockResolvedValue([recipe]);
-  mutate.mockRejectedValueOnce(new Error('unavailable')).mockImplementation(async (_collection, _id, fn) => fn(recipe as never));
+  mutate.mockRejectedValueOnce(new Error('unavailable')).mockImplementation(async (_collection, _id, fn) => fn(recipe));
   await expect(removeTag('old')).rejects.toThrow('unavailable');
   expect(remove).not.toHaveBeenCalled();
   await removeTag('old');
