@@ -71,20 +71,31 @@ export interface UpdateRecipeInput {
   sourceKind?: SourceKind;
   tags?: string[];
   notes?: string[];
-  lastViewed?: Date;
+  lastViewed?: Date | string;
 }
 
 /**
  * Recipe filter options
  */
+export type RecipeSort = 'name-asc' | 'name-desc' | 'created-asc' | 'created-desc' | 'viewed-asc' | 'viewed-desc';
+
 export interface RecipeFilters {
   search?: string;     // Search in name
   tags?: string[];     // Filter by tags (AND logic)
   sourceKind?: SourceKind;
-  sort?: 'name-asc' | 'name-desc' | 'created-asc' | 'created-desc' | 'viewed-asc' | 'viewed-desc';
+  sort?: RecipeSort;
   page?: number;
   limit?: number;
 }
+
+/** JSON representation returned by the public API. */
+export type RecipeDto = Omit<Recipe, 'lastViewed' | 'createdAt' | 'updatedAt'> & {
+  lastViewed?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type UpdateRecipeInputData = Omit<UpdateRecipeInput, 'id'>;
 
 /**
  * Paginated recipe result
@@ -96,3 +107,7 @@ export interface RecipeListResult {
   limit: number;
   totalPages: number;
 }
+
+export type RecipeListResultDto = Omit<RecipeListResult, 'recipes'> & {
+  recipes: RecipeDto[];
+};

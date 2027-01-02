@@ -25,6 +25,14 @@ it('passes source, search, and pagination filters to the recipe endpoint', async
   expect(url.searchParams.get('page')).toBe('2');
 });
 
+it('serializes repeated tags and canonicalizes filter cache keys', () => {
+  const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue(Response.json({ data: { recipes: [], total: 0, page: 1, limit: 20, totalPages: 0 } }));
+  void recipeApi.list({ tags: [' quick ', 'dinner', 'quick'], search: '  soup  ' });
+  const url = new URL(String(fetchMock.mock.calls[0][0]), 'https://example.com');
+  expect(url.searchParams.getAll('tags')).toEqual(['dinner', 'quick']);
+  expect(url.searchParams.get('search')).toBe('soup');
+});
+
 it('uses distinct cache keys for paged and infinite results', () => {
   const filters = { limit: 20 };
   expect(recipeKeys.list(filters)).not.toEqual(recipeKeys.infinite(filters));

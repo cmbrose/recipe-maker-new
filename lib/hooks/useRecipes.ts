@@ -1,13 +1,15 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { recipeApi } from '@/lib/api/client';
-import type { Recipe, RecipeFilters, CreateRecipeInput } from '@/types/recipe';
+import type { RecipeFilters, CreateRecipeInput, UpdateRecipeInputData } from '@/types/recipe';
+import { normalizeRecipeFilters } from '@/lib/utils/recipe-filters';
+import { menuKeys } from '@/lib/hooks/useMenus';
 
 // Query keys
 export const recipeKeys = {
   all: ['recipes'] as const,
   lists: () => [...recipeKeys.all, 'list'] as const,
-  list: (filters: RecipeFilters) => [...recipeKeys.lists(), filters] as const,
-  infinite: (filters: RecipeFilters) => [...recipeKeys.lists(), 'infinite', filters] as const,
+  list: (filters: RecipeFilters = {}) => [...recipeKeys.lists(), normalizeRecipeFilters(filters)] as const,
+  infinite: (filters: RecipeFilters = {}) => [...recipeKeys.lists(), 'infinite', normalizeRecipeFilters(filters)] as const,
   details: () => [...recipeKeys.all, 'detail'] as const,
   detail: (id: string) => [...recipeKeys.details(), id] as const,
 };
@@ -61,11 +63,12 @@ export function useUpdateRecipe() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Recipe> }) =>
+    mutationFn: ({ id, data }: { id: string; data: UpdateRecipeInputData }) =>
       recipeApi.update(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: recipeKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: menuKeys.all });
     },
   });
 }
@@ -75,8 +78,10 @@ export function useDeleteRecipe() {
 
   return useMutation({
     mutationFn: (id: string) => recipeApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: recipeKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: recipeKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: menuKeys.all });
     },
   });
 }

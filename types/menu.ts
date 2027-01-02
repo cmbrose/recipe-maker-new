@@ -48,3 +48,15 @@ export interface RemoveRecipeFromMenuInput {
   menuId: string;
   recipeId: string;
 }
+
+/** JSON representation returned by the public API. */
+export type MenuDto = Omit<Menu, 'createdAt' | 'updatedAt'> & {
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MenuWithRecipesDto = MenuDto & {
+  recipes: import('./recipe').RecipeDto[];
+};
+
+export type UpdateMenuInputData = Omit<UpdateMenuInput, 'id'>;

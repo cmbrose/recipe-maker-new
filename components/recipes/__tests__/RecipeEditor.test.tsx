@@ -5,9 +5,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { RecipeEditor } from '../RecipeEditor';
-import type { Recipe } from '@/types/recipe';
+import type { RecipeDto } from '@/types/recipe';
 
-const existingRecipe: Recipe = {
+const existingRecipe: RecipeDto = {
   id: 'a'.repeat(24),
   name: 'Soup',
   ingredients: [{ ingredients: ['Water', 'Salt'] }],
@@ -15,8 +15,8 @@ const existingRecipe: Recipe = {
   notes: ['Serve warm', 'Add pepper'],
   tags: [],
   sourceKind: 'manual',
-  createdAt: new Date('2024-01-01'),
-  updatedAt: new Date('2024-01-01'),
+  createdAt: '2024-01-01T00:00:00.000Z',
+  updatedAt: '2024-01-01T00:00:00.000Z',
 };
 
 it('expands, removes and submits ingredient, direction and note lists without losing focus or values', async () => {

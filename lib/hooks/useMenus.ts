@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { menuApi } from '@/lib/api/client';
-import type { Menu } from '@/types/menu';
+import type { CreateMenuInput, UpdateMenuInputData } from '@/types/menu';
 
 // Query keys
 export const menuKeys = {
@@ -32,7 +32,7 @@ export function useCreateMenu() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: Partial<Menu>) => menuApi.create(data),
+    mutationFn: (data: CreateMenuInput) => menuApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: menuKeys.lists() });
     },
@@ -43,7 +43,7 @@ export function useUpdateMenu() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Menu> }) =>
+    mutationFn: ({ id, data }: { id: string; data: UpdateMenuInputData }) =>
       menuApi.update(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: menuKeys.detail(id) });
