@@ -81,8 +81,9 @@ recipe-maker/
    ```
 
    Run `az login` with an identity granted data-plane access to the development
-   database. Provision the `Recipe`, `Menu`, and `AllowedUser` containers with
-   `/id` partition keys. Never use production as a development database.
+   database. Provision the `Recipe`, `Menu`, `AllowedUser`, and `Tag` containers
+   with `/id` partition keys. Never use production as a development database.
+   Initialize the tag catalog as described in [scripts/README.md](scripts/README.md).
    Configure Google OAuth and add a development allowlist entry as described in
    [GOOGLE_OAUTH_SETUP.md](GOOGLE_OAUTH_SETUP.md). CLI scripts load `.env`,
    not `.env.local`; environment variables already set in the shell take precedence.

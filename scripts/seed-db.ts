@@ -232,8 +232,12 @@ async function seed() {
 
   try {
     const { createDocument, newId } = await import('../lib/db/nosql');
+    const { ensureTags } = await import('../lib/services/tag-service');
     console.log('Inserting sample recipes...');
-    for (const recipe of sampleRecipes) await createDocument('Recipe', { ...recipe, id: newId() });
+    for (const recipe of sampleRecipes) {
+      await ensureTags(recipe.tags);
+      await createDocument('Recipe', { ...recipe, id: newId() });
+    }
     
     console.log(`✓ Successfully inserted ${sampleRecipes.length} recipes:\n`);
     

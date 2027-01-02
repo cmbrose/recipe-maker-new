@@ -11,6 +11,9 @@ const { checksum } = require('./backup-nosql');
 const { isDeepStrictEqual } = require('node:util');
 
 const names = ['Recipe', 'Menu', 'AllowedUser'];
+function backupCollections(manifest) {
+  return manifest.collections?.Tag ? [...names, 'Tag'] : names;
+}
 const systemFields = new Set(['_rid', '_self', '_etag', '_attachments', '_ts']);
 
 function verifyBackup(content, expected) {
@@ -88,16 +91,17 @@ async function main() {
   const manifest = JSON.parse(await download('manifest.json'));
   if (manifest.format !== 'recipe-nosql-json-v1') throw new Error('Invalid backup manifest');
   validateRestore(manifest.database, target);
+  const collections = backupCollections(manifest);
   const records = {};
-  for (const name of names) records[name] = verifyBackup(await download(`${name}.json`), manifest.collections?.[name]);
+  for (const name of collections) records[name] = verifyBackup(await download(`${name}.json`), manifest.collections?.[name]);
   const client = new CosmosClient({ endpoint: 'https://recipe-maker-nosql-prod.documents.azure.com:443/', aadCredentials: new AzureCliCredential() });
   const db = client.database(target);
   const pending = {};
-  for (const name of names) {
+  for (const name of collections) {
     const result = await db.container(name).items.query('SELECT * FROM c').fetchAll();
     pending[name] = pendingRecords(records[name], result.resources);
   }
-  for (const name of names) {
+  for (const name of collections) {
     for (const doc of pending[name]) await insertVerified(db.container(name), doc);
     const result = await db.container(name).items.query('SELECT * FROM c').fetchAll();
     if (pendingRecords(records[name], result.resources).length) throw new Error('Restored document missing');
@@ -105,4 +109,4 @@ async function main() {
   }
 }
 if (require.main === module) main().catch(() => { console.error('Restore drill failed; sensitive details suppressed. Inspect target before retrying.'); process.exitCode = 1; });
-module.exports = { validateRestore, verifyBackup, pendingRecords, insertVerified };
+module.exports = { validateRestore, verifyBackup, pendingRecords, insertVerified, backupCollections };

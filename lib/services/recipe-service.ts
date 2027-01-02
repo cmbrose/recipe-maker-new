@@ -1,4 +1,5 @@
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
+import { ensureTags, getTagNames } from '@/lib/services/tag-service';
 import {
   CreateRecipeInputSchema,
   RecipeArrayUpdatesSchema,
@@ -115,6 +116,7 @@ export async function createRecipe(input: CreateRecipeInput): Promise<Recipe> {
     createdAt: now,
     updatedAt: now,
   };
+  await ensureTags(recipe.tags);
   await createDocument('Recipe', recipe);
   return toRecipe(recipe);
 }
@@ -130,15 +132,19 @@ export async function updateRecipe(input: UpdateRecipeInput, updates: RecipeArra
     if (Number.isNaN(lastViewed.valueOf())) throw new Error('Invalid lastViewed date');
     changes.lastViewed = lastViewed;
   }
-  const recipe = await mutateDocument<Recipe>('Recipe', normalizedId, current => ({
-    ...current,
-    ...changes,
-    ...(validatedUpdates.ingredientUpdates?.length ? { ingredients: applyIndexedUpdates(data.ingredients ?? current.ingredients, validatedUpdates.ingredientUpdates) } : {}),
-    ...(validatedUpdates.directionUpdates?.length ? { directions: applyIndexedUpdates(data.directions ?? current.directions, validatedUpdates.directionUpdates) } : {}),
-    ...(validatedUpdates.tagUpdates?.length ? { tags: applyIndexedUpdates(data.tags ?? current.tags, validatedUpdates.tagUpdates) } : {}),
-    ...(validatedUpdates.noteUpdates?.length ? { notes: applyIndexedUpdates(data.notes ?? current.notes, validatedUpdates.noteUpdates) } : {}),
-    updatedAt: new Date(),
-  }));
+  const recipe = await mutateDocument<Recipe>('Recipe', normalizedId, async current => {
+    const next = {
+      ...current,
+      ...changes,
+      ...(validatedUpdates.ingredientUpdates?.length ? { ingredients: applyIndexedUpdates(data.ingredients ?? current.ingredients, validatedUpdates.ingredientUpdates) } : {}),
+      ...(validatedUpdates.directionUpdates?.length ? { directions: applyIndexedUpdates(data.directions ?? current.directions, validatedUpdates.directionUpdates) } : {}),
+      ...(validatedUpdates.tagUpdates?.length ? { tags: applyIndexedUpdates(data.tags ?? current.tags, validatedUpdates.tagUpdates) } : {}),
+      ...(validatedUpdates.noteUpdates?.length ? { notes: applyIndexedUpdates(data.notes ?? current.notes, validatedUpdates.noteUpdates) } : {}),
+      updatedAt: new Date(),
+    };
+    await ensureTags(next.tags || []);
+    return next;
+  });
   if (!recipe) throw new RecipeNotFoundError(normalizedId);
   return toRecipe(recipe);
 }
@@ -152,7 +158,7 @@ export async function deleteRecipe(id: string): Promise<void> {
 }
 
 export async function getAllTags(): Promise<string[]> {
-  return Array.from(new Set((await listDocuments<Recipe>('Recipe')).flatMap(recipe => recipe.tags || []))).sort();
+  return getTagNames();
 }
 
 export function parseSearchQuery(query: string): { search?: string; tags: string[] } {

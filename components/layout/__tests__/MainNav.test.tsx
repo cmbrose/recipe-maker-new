@@ -26,6 +26,7 @@ describe('MainNav', () => {
   ])('marks %s as the current destination in both layouts', (pathname, href, label) => {
     jest.mocked(usePathname).mockReturnValue(pathname);
     const html = renderToStaticMarkup(<MainNav />);
+    expect(html).not.toContain('href="/tags"');
     const currentLinks = html.match(new RegExp(`<a\\b(?=[^>]*href="${href}")(?=[^>]*aria-current="page")[^>]*>`, 'g'));
 
     expect(currentLinks).toHaveLength(2);

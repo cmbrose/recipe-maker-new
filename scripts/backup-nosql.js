@@ -6,7 +6,7 @@ const { CosmosClient } = require('@azure/cosmos');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { ManagedIdentityCredential } = require('@azure/identity');
 
-const names = ['Recipe', 'Menu', 'AllowedUser'];
+const names = ['Recipe', 'Menu', 'AllowedUser', 'Tag'];
 const systemFields = ['_rid', '_self', '_etag', '_attachments', '_ts'];
 const checksum = text => createHash('sha256').update(text).digest('hex');
 function canonicalize(value) {
@@ -62,4 +62,4 @@ async function main() {
   process.stdout.write(`Verified NoSQL backup ${prefix}: ${names.map(name => `${name}=${manifest.collections[name].count}`).join(', ')}. Not an atomic snapshot.\n`);
 }
 if (require.main === module) main().catch(() => { console.error('NoSQL backup failed; sensitive details suppressed'); process.exitCode = 1; });
-module.exports = { canonicalize, checksum, snapshot, upload };
+module.exports = { canonicalize, checksum, snapshot, upload, names };

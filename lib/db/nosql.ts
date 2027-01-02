@@ -4,18 +4,21 @@ import { CosmosClient, type Container, type SqlQuerySpec } from '@azure/cosmos';
 import type { Recipe } from '@/types/recipe';
 import type { Menu } from '@/types/menu';
 import type { AllowedUser } from '@/types/user';
+import type { TagCatalogMarker, TagDocument } from '@/types/tag';
 
 export const documentCollections = {
   recipe: 'Recipe',
   menu: 'Menu',
   allowedUser: 'AllowedUser',
+  tag: 'Tag',
 } as const;
 export type Collection = (typeof documentCollections)[keyof typeof documentCollections];
 export type StoredDocument = { id: string; createdAt: Date; updatedAt?: Date; lastViewed?: Date | null };
 type CollectionFor<T extends StoredDocument> =
   T extends Recipe ? 'Recipe' :
   T extends Menu ? 'Menu' :
-  T extends AllowedUser ? 'AllowedUser' : never;
+  T extends AllowedUser ? 'AllowedUser' :
+  T extends TagDocument | TagCatalogMarker ? 'Tag' : never;
 type WireDocument = Omit<StoredDocument, 'createdAt' | 'updatedAt' | 'lastViewed'> & {
   createdAt: string; updatedAt?: string; lastViewed?: string | null;
   [key: string]: unknown;
@@ -101,18 +104,26 @@ export async function deleteDocument(name: Collection, id: string): Promise<void
 }
 
 export async function mutateDocument<T extends StoredDocument>(
-  name: CollectionFor<T>, id: string, mutate: (doc: T) => T,
+  name: CollectionFor<T>, id: string, mutate: (doc: T) => T | Promise<T>,
 ): Promise<T | null> {
   id = normalizeId(id);
   const item = container(name).item(id, id);
   for (let attempt = 0; attempt < 5; attempt++) {
+    let resource: WireDocument | undefined;
+    let etag: unknown;
     try {
-      const { resource, headers } = await item.read<WireDocument>();
-      if (!resource) return null;
-      const etag = headers.etag;
-      if (typeof etag !== 'string' || !etag) throw new Error('Cosmos read did not return an ETag');
-      const next = mutate(decode<T>(resource));
-      if (next.id !== id) throw new Error('Document ID cannot change');
+      const result = await item.read<WireDocument>();
+      resource = result.resource;
+      etag = result.headers.etag;
+    } catch (error) {
+      if ((error as { code?: number }).code === 404) return null;
+      throw error;
+    }
+    if (!resource) return null;
+    if (typeof etag !== 'string' || !etag) throw new Error('Cosmos read did not return an ETag');
+    const next = await mutate(decode<T>(resource));
+    if (next.id !== id) throw new Error('Document ID cannot change');
+    try {
       await item.replace(encode(next), { accessCondition: { type: 'IfMatch', condition: etag } });
       return next;
     } catch (error) {

@@ -1,5 +1,6 @@
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, normalizeId } from '@/lib/db/nosql';
 import type { Recipe } from '@/types/recipe';
+import type { TagCatalogMarker, TagDocument } from '@/types/tag';
 
 const mockRead = jest.fn();
 const mockReplace = jest.fn();
@@ -26,6 +27,12 @@ if (false) {
   void createDocument<Recipe>('Menu', {} as Recipe);
   // @ts-expect-error inferred recipe documents cannot be written to the menu collection
   void createDocument('Menu', {} as Recipe);
+  void getDocument<TagDocument>('Tag', id);
+  void getDocument<TagCatalogMarker>('Tag', id);
+  // @ts-expect-error tag documents cannot be read from recipes
+  void getDocument<TagDocument>('Recipe', id);
+  // @ts-expect-error catalog markers cannot be written to menus
+  void createDocument<TagCatalogMarker>('Menu', {} as TagCatalogMarker);
 }
 
 beforeAll(() => {
@@ -59,4 +66,10 @@ it('retries conditional updates and preserves unknown stored fields', async () =
     { ...stored, updatedAt: '2021-01-01T00:00:00.000Z' },
     { accessCondition: { type: 'IfMatch', condition: 'etag' } },
   );
+});
+
+it('propagates failures from asynchronous mutators rather than treating them as missing documents', async () => {
+  mockRead.mockResolvedValue({ resource: stored, headers: { etag: 'etag' } });
+  await expect(mutateDocument<Recipe>('Recipe', id, async () => { throw { code: 404 }; })).rejects.toEqual({ code: 404 });
+  expect(mockReplace).not.toHaveBeenCalled();
 });
