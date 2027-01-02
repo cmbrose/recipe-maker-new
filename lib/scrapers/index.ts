@@ -12,70 +12,56 @@ import { scrapeKingArthur } from './king-arthur';
 import { scrapeMinimalistBaker } from './minimalist-baker';
 import { scrapeYummyToddlerFood } from './yummy-toddler-food';
 import { HttpUrlSchema } from '@/lib/utils/validation';
+import { SUPPORTED_RECIPE_SITES, type SupportedRecipeDomain } from './supported-sites';
 
 function validateScraperResult(scraper: ScraperConfig): ScraperConfig {
   return {
     ...scraper,
     async parser(html) {
       const result = await scraper.parser(html);
+
       if (result.previewUrl && !HttpUrlSchema.safeParse(result.previewUrl).success) {
         throw new Error('Scraped preview URL must use HTTP or HTTPS');
       }
+
+      if (!result.name.trim()) {
+        throw new Error('Scraped recipe name is empty');
+      }
+
+      if (!result.ingredients.some((group) => group.ingredients.some((item) => item.trim()))) {
+        throw new Error('Scraped recipe has no meaningful ingredients');
+      }
+
+      if (!result.directions.some((step) => step.trim())) {
+        throw new Error('Scraped recipe has no meaningful directions');
+      }
+
       return result;
     },
   };
 }
 
+const scraperParsers = {
+  'allrecipes.com': scrapeAllRecipes,
+  'budgetbytes.com': scrapeBudgetBytes,
+  'skinnytaste.com': scrapeSkinnyTaste,
+  'halfbakedharvest.com': scrapeHalfBakedHarvest,
+  'loveandlemons.com': scrapeLoveAndLemons,
+  'sallysbakingaddiction.com': scrapeSallysBakingAddiction,
+  'kingarthurbaking.com': scrapeKingArthur,
+  'minimalistbaker.com': scrapeMinimalistBaker,
+  'yummytoddlerfood.com': scrapeYummyToddlerFood,
+} satisfies Record<SupportedRecipeDomain, ScraperConfig['parser']>;
+
 /**
  * Registry of all supported recipe scrapers
  */
-export const SCRAPERS: ScraperConfig[] = ([
-  {
-    domain: 'allrecipes.com',
-    name: 'AllRecipes',
-    parser: scrapeAllRecipes,
-  },
-  {
-    domain: 'budgetbytes.com',
-    name: 'Budget Bytes',
-    parser: scrapeBudgetBytes,
-  },
-  {
-    domain: 'skinnytaste.com',
-    name: 'Skinny Taste',
-    parser: scrapeSkinnyTaste,
-  },
-  {
-    domain: 'halfbakedharvest.com',
-    name: 'Half Baked Harvest',
-    parser: scrapeHalfBakedHarvest,
-  },
-  {
-    domain: 'loveandlemons.com',
-    name: 'Love and Lemons',
-    parser: scrapeLoveAndLemons,
-  },
-  {
-    domain: 'sallysbakingaddiction.com',
-    name: "Sally's Baking Addiction",
-    parser: scrapeSallysBakingAddiction,
-  },
-  {
-    domain: 'kingarthurbaking.com',
-    name: 'King Arthur Baking',
-    parser: scrapeKingArthur,
-  },
-  {
-    domain: 'minimalistbaker.com',
-    name: 'Minimalist Baker',
-    parser: scrapeMinimalistBaker,
-  },
-  {
-    domain: 'yummytoddlerfood.com',
-    name: 'Yummy Toddler Food',
-    parser: scrapeYummyToddlerFood,
-  },
-] satisfies ScraperConfig[]).map(validateScraperResult);
+export const SCRAPERS: ScraperConfig[] = SUPPORTED_RECIPE_SITES
+  .map((site) => ({
+    ...site,
+    parser: scraperParsers[site.domain],
+  }))
+  .map(validateScraperResult);
 
 /**
  * Get scraper for a given URL
@@ -105,5 +91,5 @@ export function isUrlSupported(url: string): boolean {
  * Get list of supported domains
  */
 export function getSupportedDomains(): string[] {
-  return SCRAPERS.map((s) => s.domain);
+  return SUPPORTED_RECIPE_SITES.map(({ domain }) => domain);
 }

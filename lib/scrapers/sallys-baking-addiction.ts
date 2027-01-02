@@ -7,8 +7,9 @@ import type { RecipeScraperResult } from '@/types/scraper';
 import {
   cleanText,
   createDirections,
+  getBestImageUrl,
 } from './utils';
-import { IngredientGroup } from '@/types/recipe';
+import type { IngredientGroup } from '@/types/recipe';
 
 export async function scrapeSallysBakingAddiction(
   html: string,
@@ -36,26 +37,7 @@ export async function scrapeSallysBakingAddiction(
 
   // Extract preview image
   const imgElement = root.find('.tasty-recipes-image img').first();
-  let previewUrl: string | undefined;
-
-  if (imgElement.length) {
-    previewUrl =
-      imgElement.attr('data-lazy-srcset') ||
-      imgElement.attr('data-lazy-src') ||
-      imgElement.attr('data-srcset') ||
-      imgElement.attr('srcset') ||
-      imgElement.attr('src');
-
-    if (previewUrl) {
-      // Parse srcset and get highest resolution
-      const sources = previewUrl.split(',').map((s) => {
-        const parts = s.trim().split(/\s+/);
-        return { url: parts[0], width: parts[1] ? parseInt(parts[1]) : 0 };
-      });
-      sources.sort((a, b) => b.width - a.width);
-      previewUrl = sources[0]?.url;
-    }
-  }
+  const previewUrl = imgElement.length ? getBestImageUrl($, imgElement) : undefined;
 
   // Extract ingredients (grouped)
   const ingredients = extractIngredients($, root);

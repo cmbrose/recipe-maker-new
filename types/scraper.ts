@@ -46,6 +46,13 @@ export class UnsupportedSiteError extends ScraperError {
   }
 }
 
+export class FetchError extends ScraperError {
+  constructor(url: string, details?: string) {
+    super(`Failed to fetch recipe page${details ? `: ${details}` : ''}`, url);
+    this.name = 'FetchError';
+  }
+}
+
 export class ParsingError extends ScraperError {
   constructor(url: string, scraperName: string, details?: string) {
     super(

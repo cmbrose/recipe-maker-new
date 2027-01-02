@@ -2,7 +2,6 @@
 // Handles recipes from allrecipes.com
 
 import * as cheerio from 'cheerio';
-import type { AnyNode } from 'domhandler';
 import type { RecipeScraperResult } from '@/types/scraper';
 import type { IngredientGroup } from '@/types/recipe';
 import { cleanText, createDirections } from './utils';
