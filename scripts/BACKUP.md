@@ -12,8 +12,9 @@ identity (`AZURE_CLIENT_ID` selects a user-assigned identity if set). It
 requires `COSMOS_NOSQL_ENDPOINT`, `COSMOS_NOSQL_DATABASE`,
 `BACKUP_STORAGE_ACCOUNT`, and `BACKUP_STORAGE_CONTAINER`. The identity needs
 NoSQL read access and Blob read/write access. The script exports `Recipe`,
-`Menu`, and `AllowedUser`, writes sorted canonical JSON and checksums, reads
-each blob back, compares the source again, and writes `manifest.json` last.
+`Menu`, `AllowedUser`, and `Tag`, writes sorted canonical JSON and checksums,
+reads each blob back, compares the source again, and writes `manifest.json`
+last.
 Only treat prefixes with a verified manifest and matching collection files as
 complete backups. It is **not an atomic multi-container snapshot**.
 
@@ -58,9 +59,9 @@ Before running:
    the active Azure CLI subscription and identity.
 2. Provision a separate empty database in the script's NoSQL account, named
    `recipe-maker-restore-<suffix>` where the suffix is 6–32 lowercase
-   alphanumeric characters. Provision `Recipe`, `Menu`, and `AllowedUser`
-   containers with `/id` partition keys and grant the CLI identity scoped
-   NoSQL write and Blob read permissions. Verify the target is not live.
+   alphanumeric characters. Provision `Recipe`, `Menu`, `AllowedUser`, and
+   `Tag` containers with `/id` partition keys and grant the CLI identity
+   scoped NoSQL write and Blob read permissions. Verify the target is not live.
 3. Explicitly set the target. Without `NOSQL_RESTORE_DATABASE` the script
    uses its hardcoded default drill database, which may already contain data.
    Inspect the script and target before running.

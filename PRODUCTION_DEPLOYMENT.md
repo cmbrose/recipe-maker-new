@@ -56,9 +56,8 @@ For a new environment, obtain owner approval and provision a workspace-based
 Application Insights component through the Azure portal, then configure the
 workflow to look up that component and deploy its connection string through a
 Container App secret. Verify telemetry in that environment. Do not run
-`scripts/setup-app-insights.sh` against the Container App: it targets the
-retired Static Web App workflow and changes Azure resources. It is retained
-as legacy tooling, not a supported Container Apps provisioning command.
+this through a repository script: the supported Container Apps setup is the
+workflow lookup and secret wiring described above.
 
 When `PRODUCTION_WRITE_FREEZE=true`, the proxy blocks application routes with
 503; only liveness and protected readiness remain available. This is broader

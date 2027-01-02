@@ -86,9 +86,28 @@ fragment and a trailing path slash before duplicate checking. A duplicate
 returns 409; an unsupported site or parsing error returns 400, and a fetch
 error returns 502. Import is performed synchronously.
 
-### Tags: `GET /recipes/tags`
+### Tag catalog: `GET /recipes/tags`, `DELETE /recipes/tags`
 
-Returns `{"data":["breakfast","dinner"]}`, the sorted unique recipe tags.
+`GET /recipes/tags` is public and returns
+`{"data":["breakfast","dinner"]}`, the sorted persistent tag catalog. Names
+are unique, sorted, and case-sensitive; for example, `Dinner` and `dinner` are
+distinct tags. The catalog must be initialized for the database before this
+endpoint can return results.
+
+`DELETE /recipes/tags` requires an authenticated, allowlisted web session.
+Send the exact tag name in a JSON body:
+
+```json
+{"tag":"dinner"}
+```
+
+Success returns `{"data":{"success":true}}`. Deletion removes that exact-case
+tag from matching recipes and then from the catalog. It is best-effort across
+recipes: an error can leave some recipes updated while the catalog entry
+remains, so retry the same request to continue. Concurrent recipe writes can
+re-add the tag; avoid recipe edits during deletion and rerun the backfill with
+writes frozen if catalog entries need repair. The management page is `/tags`;
+the recipe tag autocomplete also links to it.
 
 ### Search: `GET /recipes/search?q=...`
 
