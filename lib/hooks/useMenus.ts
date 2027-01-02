@@ -57,7 +57,8 @@ export function useDeleteMenu() {
 
   return useMutation({
     mutationFn: (id: string) => menuApi.delete(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: menuKeys.detail(id), exact: true });
       queryClient.invalidateQueries({ queryKey: menuKeys.lists() });
     },
   });

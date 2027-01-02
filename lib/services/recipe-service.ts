@@ -39,10 +39,6 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeLi
   const { search, tags, sourceKind, sort = 'created-desc', page = 1, limit = 20 } = filters;
   const conditions: string[] = [];
   const parameters: { name: string; value: string }[] = [];
-  if (search) {
-    conditions.push('CONTAINS(c.name, @search)');
-    parameters.push({ name: '@search', value: search });
-  }
   if (sourceKind) {
     conditions.push('c.sourceKind = @sourceKind');
     parameters.push({ name: '@sourceKind', value: sourceKind });
@@ -55,6 +51,7 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeLi
     ? { query: `SELECT * FROM c WHERE ${conditions.join(' AND ')}`, parameters }
     : { query: 'SELECT * FROM c' };
 
+  // Keep name matching in JavaScript: Cosmos case folding can differ from RegExp /i.
   const pattern = search ? new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : undefined;
   const recipes = (await listDocuments<Recipe>('Recipe', query)).filter(recipe =>
     (!pattern || pattern.test(recipe.name)) &&
@@ -89,13 +86,15 @@ export async function getRecipe(id: string): Promise<Recipe | null> {
 
 export async function getRecipesByIds(ids: string[]): Promise<Recipe[]> {
   const requested = Array.from(new Set(ids.map(normalizeId)));
-  if (requested.length > 100) throw new Error('At most 100 recipe IDs can be read at once');
   if (!requested.length) return [];
-  const parameters = requested.map((id, index) => ({ name: `@id${index}`, value: id }));
-  const recipes = await listDocuments<Recipe>('Recipe', {
-    query: `SELECT * FROM c WHERE c.id IN (${parameters.map(param => param.name).join(', ')})`,
-    parameters,
-  });
+  const recipes: Recipe[] = [];
+  for (let offset = 0; offset < requested.length; offset += 100) {
+    const parameters = requested.slice(offset, offset + 100).map((id, index) => ({ name: `@id${index}`, value: id }));
+    recipes.push(...await listDocuments<Recipe>('Recipe', {
+      query: `SELECT * FROM c WHERE c.id IN (${parameters.map(param => param.name).join(', ')})`,
+      parameters,
+    }));
+  }
   const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
   return requested.map(id => byId.get(id)).filter((recipe): recipe is Recipe => !!recipe).map(toRecipe);
 }

@@ -1,4 +1,5 @@
-import { deleteDocument, getDocument, mutateDocument, normalizeId } from '@/lib/db/nosql';
+import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, normalizeId } from '@/lib/db/nosql';
+import type { Recipe } from '@/types/recipe';
 
 const mockRead = jest.fn();
 const mockReplace = jest.fn();
@@ -18,6 +19,15 @@ jest.mock('@azure/identity', () => ({
 const id = 'a'.repeat(24);
 const stored = { id, createdAt: '2020-01-01T00:00:00.000Z', legacyId: 7 };
 
+if (false) {
+  // @ts-expect-error a recipe cannot be read from the menu collection
+  void listDocuments<Recipe>('Menu');
+  // @ts-expect-error a recipe cannot be written to the menu collection
+  void createDocument<Recipe>('Menu', {} as Recipe);
+  // @ts-expect-error inferred recipe documents cannot be written to the menu collection
+  void createDocument('Menu', {} as Recipe);
+}
+
 beforeAll(() => {
   process.env.COSMOS_NOSQL_ENDPOINT = 'https://example.documents.azure.com';
   process.env.COSMOS_NOSQL_DATABASE = 'test';
@@ -34,7 +44,7 @@ it('normalizes valid ObjectIds for point reads and deletes', async () => {
   mockRead.mockResolvedValue({ resource: stored });
   mockDelete.mockResolvedValue({});
   expect(normalizeId(id.toUpperCase())).toBe(id);
-  expect((await getDocument('Recipe', id.toUpperCase()))?.createdAt).toEqual(new Date(stored.createdAt));
+  expect((await getDocument<Recipe>('Recipe', id.toUpperCase()))?.createdAt).toEqual(new Date(stored.createdAt));
   await deleteDocument('Recipe', id.toUpperCase());
   expect(mockItem).toHaveBeenCalledWith(id, id);
   expect(() => normalizeId('invalid')).toThrow('Invalid document ID');
@@ -43,7 +53,7 @@ it('normalizes valid ObjectIds for point reads and deletes', async () => {
 it('retries conditional updates and preserves unknown stored fields', async () => {
   mockRead.mockResolvedValue({ resource: stored, headers: { etag: 'etag' } });
   mockReplace.mockRejectedValueOnce({ code: 412 }).mockResolvedValueOnce({});
-  await mutateDocument('Recipe', id.toUpperCase(), doc => ({ ...doc, updatedAt: new Date('2021-01-01') }));
+  await mutateDocument<Recipe>('Recipe', id.toUpperCase(), doc => ({ ...doc, updatedAt: new Date('2021-01-01') }));
   expect(mockRead).toHaveBeenCalledTimes(2);
   expect(mockReplace).toHaveBeenLastCalledWith(
     { ...stored, updatedAt: '2021-01-01T00:00:00.000Z' },

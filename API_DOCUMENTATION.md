@@ -27,7 +27,8 @@ List all recipes with optional filtering, sorting, and pagination.
 
 **Query Parameters:**
 - `search` (string) - Search recipes by name (case-insensitive)
-- `tags` (string) - Comma-separated list of tags (AND logic)
+- `tags` (string, repeatable) - Comma-separated list of tags (AND logic)
+- `tag` (string, repeatable) - A literal tag, including any commas; combined with `tags` using AND logic
 - `sourceKind` (string) - Filter by source: `url` or `manual`
 - `sort` (string) - Sort field and direction:
   - `name-asc` | `name-desc`
