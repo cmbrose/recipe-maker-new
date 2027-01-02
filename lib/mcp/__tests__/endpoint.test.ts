@@ -5,6 +5,7 @@ import { GET as metadata } from '@/app/.well-known/oauth-protected-resource/api/
 import { IDENTITY_CLAIM } from '../auth';
 import { isEmailAllowed } from '@/lib/services/user-service';
 import { createRecipe, getRecipe, markRecipeAsViewed, updateRecipe } from '@/lib/services/recipe-service';
+import { getTagNames, removeTag } from '@/lib/services/tag-service';
 import type { Recipe } from '@/types/recipe';
 import { rateLimit } from '@/lib/security/rate-limit';
 import { MAX_REQUEST_BODY_BYTES } from '@/lib/security/body-limit';
@@ -18,6 +19,7 @@ jest.mock('jose', () => {
   };
 });
 jest.mock('@/lib/services/user-service', () => ({ isEmailAllowed: jest.fn() }));
+jest.mock('@/lib/services/tag-service', () => ({ getTagNames: jest.fn(), removeTag: jest.fn() }));
 jest.mock('@/lib/security/rate-limit', () => ({ rateLimit: jest.fn(() => 0), USER_REQUESTS_PER_MINUTE: 120 }));
 jest.mock('@/lib/services/recipe-service', () => ({
   listRecipes: jest.fn(),
@@ -144,15 +146,17 @@ it.each([
   expect(updateRecipe).not.toHaveBeenCalled();
 });
 
-it.each(['create_recipe', 'update_recipe'])('never dispatches unauthenticated %s', async (name) => {
+it.each(['create_recipe', 'update_recipe', 'list_tags', 'delete_tag'])('never dispatches unauthenticated %s', async (name) => {
   const denied = await POST(new Request(resource, {
     method: 'POST',
     headers: { host: 'recipes.example.com', 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: name === 'delete_tag' ? { tag: 'Dinner' } : {} } }),
   }));
   expect(denied.status).toBe(401);
   expect(createRecipe).not.toHaveBeenCalled();
   expect(updateRecipe).not.toHaveBeenCalled();
+  expect(getTagNames).not.toHaveBeenCalled();
+  expect(removeTag).not.toHaveBeenCalled();
 });
 
 it('rejects missing scope and expired tokens before dispatch', async () => {
@@ -186,7 +190,9 @@ it('serves all tools to a non-Claude SDK client and permits authenticated writes
   try {
     await client.connect(transport);
     const list = await client.listTools();
-    expect(list.tools.map(tool => tool.name).sort()).toEqual(['create_recipe', 'get_recipe', 'list_recipes', 'update_recipe']);
+    expect(list.tools.map(tool => tool.name).sort()).toEqual(['create_recipe', 'delete_tag', 'get_recipe', 'list_recipes', 'list_tags', 'update_recipe']);
+    expect(list.tools.find(tool => tool.name === 'list_tags')?.annotations?.readOnlyHint).toBe(true);
+    expect(list.tools.find(tool => tool.name === 'delete_tag')?.annotations?.destructiveHint).toBe(true);
     const result = await client.callTool({
       name: 'create_recipe',
       arguments: { name: 'Soup', ingredients: [{ ingredients: ['water'] }], directions: ['Boil'] },
@@ -200,6 +206,25 @@ it('serves all tools to a non-Claude SDK client and permits authenticated writes
     const invalid = await client.callTool({ name: 'create_recipe', arguments: { name: '' } });
     expect(invalid.isError).toBe(true);
     expect(createRecipe).toHaveBeenCalledTimes(1);
+
+    jest.mocked(getTagNames).mockResolvedValue(['Dinner', 'dinner', 'unused']);
+    const tags = await client.callTool({ name: 'list_tags', arguments: {} });
+    expect(tags.isError).not.toBe(true);
+    expect(tags.content).toEqual([{ type: 'text', text: JSON.stringify({ tags: ['Dinner', 'dinner', 'unused'] }, null, 2) }]);
+
+    const invalidTag = await client.callTool({ name: 'delete_tag', arguments: { tag: '' } });
+    expect(invalidTag.isError).toBe(true);
+    expect(removeTag).not.toHaveBeenCalled();
+
+    jest.mocked(removeTag).mockResolvedValueOnce(undefined);
+    const deleted = await client.callTool({ name: 'delete_tag', arguments: { tag: 'Dinner' } });
+    expect(deleted.isError).not.toBe(true);
+    expect(deleted.content).toEqual([{ type: 'text', text: JSON.stringify({ success: true }, null, 2) }]);
+    expect(removeTag).toHaveBeenCalledWith('Dinner');
+
+    jest.mocked(removeTag).mockRejectedValueOnce(new Error('Tag deletion failed'));
+    const failed = await client.callTool({ name: 'delete_tag', arguments: { tag: 'Dinner' } });
+    expect(failed.isError).toBe(true);
   } finally {
     await client.close();
   }
