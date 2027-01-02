@@ -17,20 +17,29 @@ each blob back, compares the source again, and writes `manifest.json` last.
 Only treat prefixes with a verified manifest and matching collection files as
 complete backups. It is **not an atomic multi-container snapshot**.
 
-The last recorded deployment had a daily backup job with failure and
-missed-run alerts; alert delivery had not been tested. Confirm the schedule,
-target database, most recent successful backup, and notification delivery
-rather than assuming this historical configuration is still current. Keep
-backups independently protected from app deletion or compromise, and test
+Confirm the backup job's schedule, target database, most recent successful
+execution, alerts, and notification delivery in Azure. Check Cosmos
+continuous backup, storage retention and access policies; a CanNotDelete lock
+does not protect individual documents from deletion. Keep backups
+independently protected from application deletion or compromise, and test
 recovery.
 
-At cutover the production NoSQL account was serverless with continuous
-seven-day backup and a CanNotDelete lock, which does not protect documents
-against deletion. The backup identity had database-scoped read and Blob
-read/write (not delete). The backup storage account had versioning and 90-day
-blob and container soft delete, but no immutability or expiration; its
-authenticated endpoint was public, not private. Recheck these settings and
-the current retention and access policies in Azure.
+### Start a backup on demand
+
+After confirming the Azure CLI subscription, job, target database, storage
+container, and managed identity, start an execution of the configured Container
+Apps job:
+
+```bash
+az containerapp job start --name '<backup-job-name>' --resource-group '<resource-group>'
+```
+
+Monitor the execution and its logs in Azure. Confirm it completed successfully,
+then verify the timestamped backup's manifest, collection checksums and counts
+before relying on it. If the source changes during the backup, the job fails
+and does not write the manifest; retry when writes are quiet. For a consistent
+recovery point across containers, coordinate an approved maintenance window:
+the source comparison is not an atomic snapshot.
 
 ## Restore drill
 
@@ -67,17 +76,3 @@ reported counts and inspect the target; a failed run may have inserted some
 documents. Keep or remove drill resources only with owner approval. The script
 does not switch the application to a restored database; recovery into service
 requires a separate, approved cutover plan and validation.
-
-## Historical cutover record
-
-At cutover, a frozen backup was restored and compared in a separate drill
-database (410 recipes, two menus, five allowlisted users); a post-reopen
-backup was independently checked by checksum and count. The restore
-databases were retained. These counts are historical, not instructions to
-reuse a target.
-
-The prior Azure SQL server, Mongo accounts and backup jobs were recorded as
-deleted after validation. Historical Mongo EJSON backups and SQL JSON exports
-were retained; Mongo backups retain two excluded legacy menus. Migration and
-recovery tooling is in Git history at `50069e2` (Mongo importer at `d1acdb5`).
-Backups may contain data affected by the historical compromise.
