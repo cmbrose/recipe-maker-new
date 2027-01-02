@@ -5,7 +5,7 @@ import { removeTag } from '@/lib/services/tag-service';
 import { successResponse, withErrorHandling } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
 import { readJsonBody } from '@/lib/utils/api-request';
-import { z } from 'zod';
+import { DeleteTagInputSchema } from '@/types/tag';
 import type { NextRequest } from 'next/server';
 
 /**
@@ -20,7 +20,7 @@ export const GET = withErrorHandling(async () => {
 export const DELETE = withErrorHandling(async (request: NextRequest) => {
   const authError = await requireAuth();
   if (authError) return authError;
-  const { tag } = z.object({ tag: z.string().min(1) }).parse(await readJsonBody(request));
+  const { tag } = DeleteTagInputSchema.parse(await readJsonBody(request));
   await removeTag(tag);
   return successResponse({ success: true });
 });

@@ -22,6 +22,13 @@ Creates a new recipe.
 ### `update-recipe.ts`
 Updates an existing recipe.
 
+### `list-tags.ts`
+Lists the persistent tag catalog, including unused tags.
+
+### `delete-tag.ts`
+Removes an exact, case-sensitive tag from matching recipes and the catalog.
+This tool is marked destructive.
+
 ## Adding a New Tool
 
 1. Create a new file in this directory (e.g., `my-tool.ts`)

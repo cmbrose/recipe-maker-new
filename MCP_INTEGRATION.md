@@ -4,7 +4,7 @@ The MCP endpoint is `https://brose-recipes.com/api/mcp`. It uses the official
 SDK's Streamable HTTP transport and accepts OAuth access tokens for **every**
 operation, including listing tools and recipes. Browser NextAuth cookies are
 not MCP credentials. Authorized users can call `list_recipes`, `get_recipe`,
-`create_recipe`, and `update_recipe`. The SDK negotiates modern and supported
+`create_recipe`, `update_recipe`, `list_tags`, and `delete_tag`. The SDK negotiates modern and supported
 legacy Streamable HTTP protocol versions.
 
 `list_recipes` accepts search, tags, source kind, sort, page and limit filters.
@@ -14,6 +14,15 @@ and directions, with optional timing, servings, URLs, tags and notes.
 updates. Clients receive the complete argument schemas through `tools/list`.
 Create and update responses link to the recipe on the configured MCP resource
 origin, so a staging deployment returns staging links rather than production links.
+
+`list_tags` takes no arguments and returns `{ "tags": [...] }`, including
+unused tags. `delete_tag` takes `{ "tag": "dinner" }` and returns
+`{ "success": true }` on success. It removes the exact, case-sensitive name
+from matching recipes and then from the catalog. Confirm with the user
+before calling it. Deletion is best-effort: if a call fails after updating
+some recipes, retry the same request to continue. Concurrent recipe edits
+can re-add the tag. Both tools require MCP OAuth, even though the REST list
+endpoint is public.
 
 The server is an OAuth resource server, not an authorization server. It
 advertises its issuer through

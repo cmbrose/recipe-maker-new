@@ -10,6 +10,7 @@ const handler = createMcpHandler(() => {
   for (const tool of MCP_TOOLS) {
     server.registerTool(tool.name, {
       description: tool.description,
+      annotations: tool.annotations,
       inputSchema: tool.inputSchema,
     }, async (args) => tool.handler(args));
   }
