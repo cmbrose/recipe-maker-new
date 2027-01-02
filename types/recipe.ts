@@ -15,9 +15,9 @@ export interface IngredientGroup {
 export type SourceKind = 'url' | 'manual';
 
 /**
- * Recipe timestamps are JSON strings at the API boundary and Dates in services.
+ * Complete recipe entity
  */
-export interface Recipe<Timestamp extends string | Date = string> {
+export interface Recipe {
   id: string;
   name: string;
   prepTime?: string;        // minutes
@@ -31,9 +31,9 @@ export interface Recipe<Timestamp extends string | Date = string> {
   sourceKind: SourceKind;
   tags: string[];
   notes: string[];
-  lastViewed?: Timestamp;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  lastViewed?: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 /**
@@ -94,8 +94,8 @@ export interface RecipeFilters {
 /**
  * Paginated recipe result
  */
-export interface RecipeListResult<Timestamp extends string | Date = string> {
-  recipes: Recipe<Timestamp>[];
+export interface RecipeListResult {
+  recipes: Recipe[];
   total: number;
   page: number;
   limit: number;

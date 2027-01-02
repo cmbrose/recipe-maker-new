@@ -1,7 +1,5 @@
 import { createDocument, deleteDocument, getDocument, listDocuments, mutateDocument, newId, normalizeId } from '@/lib/db/nosql';
-import type { Recipe as RecipeType, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult, IngredientGroup } from '@/types/recipe';
-
-type Recipe = RecipeType<Date>;
+import type { Recipe, CreateRecipeInput, UpdateRecipeInput, RecipeFilters, RecipeListResult, IngredientGroup } from '@/types/recipe';
 
 type IndexedUpdate<T> = { index: number; value: T };
 export interface RecipeArrayUpdates {
@@ -41,7 +39,7 @@ function toRecipe(recipe: Recipe): Recipe {
     source, sourceKind, tags, notes, lastViewed, createdAt, updatedAt };
 }
 
-export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeListResult<Date>> {
+export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeListResult> {
   const { search, tags, sourceKind, sort = 'created-desc', page = 1, limit = 20 } = filters;
   const conditions: string[] = [];
   const parameters: { name: string; value: string }[] = [];
@@ -162,7 +160,7 @@ export function parseSearchQuery(query: string): { search?: string; tags: string
   return { search: terms.length ? terms.join(' ') : undefined, tags };
 }
 
-export async function searchRecipesByQuery(query: string, filters: Omit<RecipeFilters, 'search' | 'tags'> = {}): Promise<RecipeListResult<Date>> {
+export async function searchRecipesByQuery(query: string, filters: Omit<RecipeFilters, 'search' | 'tags'> = {}): Promise<RecipeListResult> {
   return listRecipes({ ...filters, ...parseSearchQuery(query) });
 }
 

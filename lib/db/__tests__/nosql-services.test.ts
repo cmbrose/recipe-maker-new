@@ -42,7 +42,7 @@ it('preserves menu recipe order and avoids duplicate additions', async () => {
 
 it('resolves uppercase menu references to normalized recipe IDs', async () => {
   const id = 'a'.repeat(24);
-  const menu: Menu<Date> = { id: '1'.repeat(24), name: 'Menu', recipeIds: [id.toUpperCase()], createdAt: new Date(), updatedAt: new Date() };
+  const menu: Menu = { id: '1'.repeat(24), name: 'Menu', recipeIds: [id.toUpperCase()], createdAt: new Date(), updatedAt: new Date() };
   get.mockResolvedValue(menu);
   list.mockResolvedValue([{ id, createdAt: new Date() }]);
   expect((await getMenuWithRecipes('1'.repeat(24)))?.recipes.map(recipe => recipe.id)).toEqual([id]);

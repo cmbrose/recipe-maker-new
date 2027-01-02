@@ -2,18 +2,18 @@
 import type { Recipe } from './recipe';
 
 /**
- * Menu timestamps are JSON strings at the API boundary and Dates in services.
+ * Menu entity - collection of recipes
  */
-export interface Menu<Timestamp extends string | Date = string> {
+export interface Menu {
   id: string;
   name: string;
   recipeIds: string[];
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-export interface MenuWithRecipes<Timestamp extends string | Date = string> extends Menu<Timestamp> {
-  recipes: Recipe<Timestamp>[];
+export interface MenuWithRecipes extends Menu {
+  recipes: Recipe[];
 }
 
 /**

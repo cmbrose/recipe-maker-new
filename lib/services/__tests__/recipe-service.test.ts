@@ -1,8 +1,6 @@
 import { mutateDocument } from '@/lib/db/nosql';
 import { RecipeNotFoundError, RecipeUpdateIndexError, updateRecipe } from '../recipe-service';
-import type { Recipe as RecipeType } from '@/types/recipe';
-
-type Recipe = RecipeType<Date>;
+import type { Recipe } from '@/types/recipe';
 
 jest.mock('@/lib/db/nosql', () => ({
   mutateDocument: jest.fn(),

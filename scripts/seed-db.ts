@@ -19,7 +19,7 @@ config({ path: resolve(__dirname, '../.env') });
 // Now we can import modules that depend on env vars
 import type { Recipe } from '../types/recipe';
 
-const sampleRecipes: Omit<Recipe<Date>, 'id'>[] = [
+const sampleRecipes: Omit<Recipe, 'id'>[] = [
   {
     name: 'Classic Chocolate Chip Cookies',
     prepTime: '15 mins',
