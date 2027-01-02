@@ -73,7 +73,9 @@ export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
     'For array-based properties (ingredients, directions, tags, notes), you can either replace the entire array ' +
     'by providing the new full array, or update individual items by index using the corresponding *Updates fields ' +
     '(e.g., directionUpdates). If both are provided for the same property, the full array replacement is applied ' +
-    'first, then the individual updates are applied on top of it.',
+    'first, then the individual updates are applied on top of it. ' +
+    'Before adding or replacing tags, call list_tags and reuse suitable existing names exactly. ' +
+    'Avoid creating near duplicates or tags that do not add a useful category.',
   inputSchema: updateRecipeSchema,
   handler: async (args) => {
     const input: UpdateRecipeInput = {

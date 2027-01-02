@@ -198,6 +198,9 @@ it('serves all tools to a non-Claude SDK client and permits authenticated writes
       list_tags: { readOnlyHint: true, openWorldHint: false },
       update_recipe: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     });
+    for (const name of ['create_recipe', 'update_recipe']) {
+      expect(list.tools.find(tool => tool.name === name)?.description).toMatch(/call list_tags.*reuse/i);
+    }
     const result = await client.callTool({
       name: 'create_recipe',
       arguments: { name: 'Soup', ingredients: [{ ingredients: ['water'] }], directions: ['Boil'] },
