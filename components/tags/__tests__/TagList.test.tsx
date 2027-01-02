@@ -4,10 +4,23 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { TagList } from '../TagList';
+import { parseTagsFromUrl } from '@/lib/utils/tag-url';
 
 jest.mock('@/components/auth/AuthButton', () => ({
   AuthButton: ({ children, ...props }: React.ComponentProps<'button'>) => <button {...props}>{children}</button>,
 }));
+
+it('links each tag to its exact recipe filter without nesting the delete button', () => {
+  const tag = 'soup, salad & sides';
+  render(<TagList tags={[tag]} onDelete={jest.fn()} />);
+  const link = screen.getByRole('link', { name: tag });
+  const href = link.getAttribute('href');
+  expect(href).not.toBeNull();
+  const url = new URL(href!, 'https://example.test');
+  expect(url.pathname).toBe('/recipes');
+  expect(parseTagsFromUrl(url.searchParams)).toEqual([tag]);
+  expect(link).not.toContainElement(screen.getByRole('button', { name: `Delete ${tag}` }));
+});
 
 it('requires explicit confirmation and reports partial failure', async () => {
   const onDelete = jest.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce(undefined);

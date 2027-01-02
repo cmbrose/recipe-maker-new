@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { AuthButton } from '@/components/auth/AuthButton';
+import { getTagFilterUrl } from '@/lib/utils/tag-url';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -31,8 +33,10 @@ export function TagList({ tags, onDelete }: { tags: string[]; onDelete: (tag: st
       {tags.length === 0 ? <p className="text-muted-foreground">No tags yet.</p> : (
         <ul className="divide-y rounded-lg border">
           {tags.map(tag => (
-            <li key={tag} className="flex items-center justify-between gap-4 p-4">
-              <span className="min-w-0 break-words">{tag}</span>
+            <li key={tag} className="flex items-center gap-4 pr-4">
+              <Link href={getTagFilterUrl(tag)} className="min-w-0 flex-1 break-words rounded-l-lg p-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                {tag}
+              </Link>
               <AuthButton type="button" variant="outline" aria-label={`Delete ${tag}`} onClick={() => { setError(null); setSelected(tag); }}>
                 Delete
               </AuthButton>
