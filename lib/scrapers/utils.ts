@@ -3,6 +3,7 @@
 import * as cheerio from 'cheerio';
 import type { AnyNode } from 'domhandler';
 import type { IngredientGroup } from '@/types/recipe';
+import { FetchError } from '@/types/scraper';
 
 /**
  * Clean text by removing extra whitespace and normalizing
@@ -30,24 +31,26 @@ export function getBestImageUrl(
   $: cheerio.CheerioAPI,
   imgElement: cheerio.Cheerio<AnyNode>
 ): string | undefined {
-  const srcset = imgElement.attr('srcset');
-  const src = imgElement.attr('src');
-
-  if (srcset) {
-    // Parse srcset and get highest resolution
+  const imageFromSrcset = (srcset: string | undefined): string | undefined => {
+    if (!srcset) return undefined;
     const sources = srcset.split(',').map((s) => {
       const parts = s.trim().split(/\s+/);
       const url = parts[0];
       const width = parts[1]?.replace(/w$/, '');
-      return { url, width: width ? parseInt(width) : 0 };
+      return { url, width: width ? Number.parseInt(width, 10) || 0 : 0 };
     });
 
-    // Sort by width descending and get first
     sources.sort((a, b) => b.width - a.width);
     return sources[0]?.url;
-  }
+  };
 
-  return src;
+  return (
+    imageFromSrcset(imgElement.attr('data-lazy-srcset')) ||
+    imgElement.attr('data-lazy-src') ||
+    imageFromSrcset(imgElement.attr('data-srcset')) ||
+    imageFromSrcset(imgElement.attr('srcset')) ||
+    imgElement.attr('src')
+  );
 }
 
 /**
@@ -72,31 +75,46 @@ export async function fetchHtml(
   isAllowed: (url: string) => boolean,
   redirectsLeft = 5
 ): Promise<string> {
-  const response = await fetch(url, {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(15_000),
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+    });
+  } catch (error) {
+    throw new FetchError(url, error instanceof Error ? error.message : 'Unknown network error');
+  }
 
   const location = response.headers.get('location');
   if (response.status >= 300 && response.status < 400 && location) {
-    const next = new URL(location, url).toString();
+    let next: string;
+    try {
+      next = new URL(location, url).toString();
+    } catch (error) {
+      throw new FetchError(url, error instanceof Error ? error.message : 'Invalid redirect URL');
+    }
+
     if (redirectsLeft === 0 || !isAllowed(next)) {
-      throw new Error('Redirect not allowed');
+      throw new FetchError(url, 'Redirect not allowed');
     }
     return fetchHtml(next, isAllowed, redirectsLeft - 1);
   }
 
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    throw new FetchError(url, `HTTP ${response.status}: ${response.statusText}`);
   }
 
-  return response.text();
+  try {
+    return await response.text();
+  } catch (error) {
+    throw new FetchError(url, error instanceof Error ? error.message : 'Unable to read response');
+  }
 }
 
 /**

@@ -7,8 +7,13 @@ import type { RecipeScraperResult } from '@/types/scraper';
 import {
   cleanText,
   createDirections,
+  getBestImageUrl,
 } from './utils';
-import { IngredientGroup } from '@/types/recipe';
+import type { IngredientGroup } from '@/types/recipe';
+import {
+  extractWprmDirections,
+  extractWprmIngredients,
+} from './wprm';
 
 export async function scrapeSkinnyTaste(
   html: string,
@@ -51,33 +56,13 @@ function scrapeType2(
 
   // Extract preview image
   const imgElement = root.find('.wprm-recipe-image img').first();
-  let previewUrl: string | undefined;
-
-  if (imgElement.length) {
-    // Try various image source attributes
-    previewUrl =
-      imgElement.attr('data-lazy-srcset') ||
-      imgElement.attr('data-lazy-src') ||
-      imgElement.attr('data-srcset') ||
-      imgElement.attr('srcset') ||
-      imgElement.attr('src');
-
-    if (previewUrl) {
-      // Parse srcset and get highest resolution
-      const sources = previewUrl.split(',').map((s) => {
-        const parts = s.trim().split(/\s+/);
-        return { url: parts[0], width: parts[1] ? parseInt(parts[1]) : 0 };
-      });
-      sources.sort((a, b) => b.width - a.width);
-      previewUrl = sources[0]?.url;
-    }
-  }
+  const previewUrl = imgElement.length ? getBestImageUrl($, imgElement) : undefined;
 
   // Extract ingredients (grouped)
-  const ingredients = extractIngredientsType2($, root);
+  const ingredients = extractWprmIngredients($, root);
 
   // Extract directions
-  const directions = extractDirectionsType2($, root);
+  const directions = extractWprmDirections($, root, { continueOnEmptyList: false });
 
   return {
     name,
@@ -160,53 +145,6 @@ function extractTime(
 }
 
 /**
- * Extract ingredients for Type2 (WPRM format)
- */
-function extractIngredientsType2(
-  $: cheerio.CheerioAPI,
-  root: cheerio.Cheerio<AnyNode>
-): Array<IngredientGroup> {
-  const groups: Array<IngredientGroup> = [];
-
-  const groupElems = root.find(
-    '.wprm-recipe-ingredients-container .wprm-recipe-ingredient-group'
-  );
-
-  groupElems.each((_, groupElem) => {
-    const $group = $(groupElem);
-
-    // Get group name
-    const groupName = cleanText($group.find('h4').first().text());
-
-    // Get ingredients
-    const items: string[] = [];
-    const ingredientList = $group.find('ul').first();
-
-    ingredientList.find('li').each((_, li) => {
-      const $li = $(li);
-      const amount = cleanText($li.find('.wprm-recipe-ingredient-amount').text());
-      const unit = cleanText($li.find('.wprm-recipe-ingredient-unit').text());
-      const name = cleanText($li.find('.wprm-recipe-ingredient-name').text());
-
-      const ingredient = `${amount} ${unit} ${name}`.trim();
-
-      if (ingredient.length > 0) {
-        items.push(ingredient.charAt(0).toUpperCase() + ingredient.slice(1));
-      }
-    });
-
-    if (items.length > 0) {
-      groups.push({
-        name: groupName || undefined,
-        ingredients: items,
-      });
-    }
-  });
-
-  return groups.length > 0 ? groups : [{ ingredients: [] }];
-}
-
-/**
  * Extract ingredients for Type1 (older format)
  */
 function extractIngredientsType1(
@@ -253,37 +191,6 @@ function extractIngredientsType1(
   }
 
   return groups.length > 0 ? groups : [{ ingredients: [] }];
-}
-
-/**
- * Extract directions for Type2 (WPRM format)
- */
-function extractDirectionsType2(
-  $: cheerio.CheerioAPI,
-  root: cheerio.Cheerio<AnyNode>
-): string[] {
-  const steps: string[] = [];
-
-  // Try both ol and ul
-  const listSelectors = [
-    '.wprm-recipe-instructions-container .wprm-recipe-instruction-group ol',
-    '.wprm-recipe-instructions-container .wprm-recipe-instruction-group ul',
-  ];
-
-  for (const selector of listSelectors) {
-    const list = root.find(selector).first();
-    if (list.length) {
-      list.find('li').each((_, li) => {
-        const text = cleanText($(li).text());
-        if (text) {
-          steps.push(text);
-        }
-      });
-      break;
-    }
-  }
-
-  return createDirections(steps);
 }
 
 /**

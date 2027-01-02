@@ -7,8 +7,9 @@ import type { RecipeScraperResult } from '@/types/scraper';
 import {
   cleanText,
   createDirections,
+  getBestImageUrl,
 } from './utils';
-import { IngredientGroup } from '@/types/recipe';
+import type { IngredientGroup } from '@/types/recipe';
 
 export async function scrapeKingArthur(
   html: string,
@@ -39,31 +40,11 @@ export async function scrapeKingArthur(
   const servings = quickviewContent.find('.stat__item--yield span').text();
 
   // Extract preview image
-  let previewUrl: string | undefined;
   const imgElement = root.find('.page-content-header .quickview__media img').first();
+  let previewUrl = imgElement.length ? getBestImageUrl($, imgElement) : undefined;
 
-  if (imgElement.length) {
-    previewUrl =
-      imgElement.attr('data-lazy-srcset') ||
-      imgElement.attr('data-lazy-src') ||
-      imgElement.attr('data-srcset') ||
-      imgElement.attr('srcset') ||
-      imgElement.attr('src');
-
-    if (previewUrl) {
-      // Parse srcset and get highest resolution
-      const sources = previewUrl.split(',').map((s) => {
-        const parts = s.trim().split(/\s+/);
-        return { url: parts[0], width: parts[1] ? parseInt(parts[1]) : 0 };
-      });
-      sources.sort((a, b) => b.width - a.width);
-      previewUrl = sources[0]?.url;
-
-      // Ensure URL is absolute
-      if (previewUrl && !previewUrl.startsWith('http')) {
-        previewUrl = `https://www.kingarthurbaking.com${previewUrl}`;
-      }
-    }
+  if (previewUrl && !previewUrl.startsWith('http')) {
+    previewUrl = `https://www.kingarthurbaking.com${previewUrl}`;
   }
 
   // Extract ingredients (grouped)

@@ -11,7 +11,7 @@ import {
   withErrorHandling,
 } from '@/lib/utils/api-response';
 import { requireAuth } from '@/lib/utils/auth';
-import { UnsupportedSiteError, ParsingError, ScraperError } from '@/types/scraper';
+import { UnsupportedSiteError, ParsingError, ScraperError, FetchError } from '@/types/scraper';
 import { readJsonBody } from '@/lib/utils/api-request';
 import { z } from 'zod';
 
@@ -51,6 +51,10 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
           supportedSites: getSupportedDomains(),
         }
       );
+    }
+
+    if (error instanceof FetchError) {
+      return errorResponse('Fetch Error', error.message, 502, { url });
     }
 
     if (error instanceof ParsingError) {

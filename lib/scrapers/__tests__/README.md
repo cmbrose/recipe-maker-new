@@ -122,13 +122,14 @@ The framework automatically generates tests for:
 lib/scrapers/__tests__/
 ├── test-utils.ts              # Core testing framework
 ├── allrecipes.test.ts         # Example scraper test
+├── formats.test.ts             # Representative supported-site parser fixtures
 ├── allrecipes-test-data.ts    # Example expected data
 ├── README.md                  # This documentation
 └── html/                      # Test HTML files
     ├── allrecipes/
     │   └── classic-dinner-rolls.html
-    ├── budget-bytes/
-    │   └── recipe1.html
+    ├── wprm/
+    │   └── common.html
     └── [scraper-name]/
         └── [test-file].html
 ```

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, AlertCircle } from 'lucide-react';
+import { SUPPORTED_RECIPE_SITES } from '@/lib/scrapers/supported-sites';
 
 interface CreateFromUrlProps {
     onSuccess?: (recipeId: string) => void;
@@ -103,8 +104,7 @@ export function CreateFromUrl({ onSuccess, initialUrl = '' }: CreateFromUrlProps
                             className="w-full"
                         />
                         <p className="text-sm text-muted-foreground">
-                            Supported sites: Budget Bytes, Skinny Taste, Half Baked Harvest, Love and Lemons,
-                            Yummy Toddler Food, Sally's Baking Addiction, King Arthur Baking, Minimalist Baker
+                            Supported sites: {SUPPORTED_RECIPE_SITES.map(({ name }) => name).join(', ')}
                         </p>
                     </div>
 
