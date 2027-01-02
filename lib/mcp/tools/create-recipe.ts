@@ -8,9 +8,9 @@ import { createRecipe, markRecipeAsViewed } from '@/lib/services/recipe-service'
 import type { MCPTool } from '../types';
 import type { CreateRecipeInput } from '@/types/recipe';
 import { recipeBrowserUrlBuilder } from '../recipe-url';
+import { HttpUrlSchema } from '@/lib/domain/schemas';
 import {
   CreateRecipeInputSchema,
-  HttpUrlSchema,
   RecipeIngredientsSchema,
   RecipeNameSchema,
   RecipeNotesSchema,

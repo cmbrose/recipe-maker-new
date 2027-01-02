@@ -1,4 +1,6 @@
 import { CreateRecipeSchema, UpdateRecipeSchema, CreateMenuSchema, UpdateMenuSchema } from '@/lib/utils/validation';
+import { uniqueArraySchema } from '@/lib/domain/schemas';
+import { z } from '@/lib/zod-client';
 
 const recipe = {
   name: 'Soup',
@@ -28,4 +30,13 @@ it('validates menu recipe IDs and case-insensitive uniqueness on create and upda
   expect(CreateMenuSchema.safeParse({ name: 'Dinner', recipeIds: [recipeId, recipeId.toUpperCase()] }).success).toBe(false);
   expect(CreateMenuSchema.safeParse({ name: 'Dinner', recipeIds: ['invalid'] }).success).toBe(false);
   expect(UpdateMenuSchema.safeParse({ id: 'b'.repeat(24), recipeIds: [] }).success).toBe(true);
+});
+
+it('provides a reusable uniqueness schema for arbitrary value arrays', () => {
+  const uniqueCaseInsensitiveStrings = uniqueArraySchema(
+    z.string(),
+    { key: value => value.toLowerCase(), message: 'Values must be unique' },
+  );
+  expect(uniqueCaseInsensitiveStrings.safeParse(['Alpha', 'Beta']).success).toBe(true);
+  expect(uniqueCaseInsensitiveStrings.safeParse(['Alpha', 'ALPHA']).success).toBe(false);
 });

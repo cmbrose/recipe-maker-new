@@ -1,4 +1,4 @@
-import { DocumentIdSchema } from '@/types/recipe';
+import { DocumentIdSchema } from './schemas';
 import { InvalidDocumentIdError } from './errors';
 
 export function normalizeDocumentId(id: string): string {

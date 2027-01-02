@@ -3,15 +3,13 @@
 import { z } from 'zod';
 import {
   CreateRecipeInputSchema,
-  DocumentIdSchema,
-  HttpUrlSchema,
   UpdateRecipeInputSchema,
 } from '@/types/recipe';
 import {
   CreateMenuInputSchema,
-  MenuRecipeIdsSchema,
   UpdateMenuInputSchema,
 } from '@/types/menu';
+import { DocumentIdSchema, HttpUrlSchema, UniqueDocumentIdsSchema } from '@/lib/domain/schemas';
 
 export { HttpUrlSchema };
 export const CreateRecipeSchema = CreateRecipeInputSchema;
@@ -42,7 +40,7 @@ export const AddRecipeToMenuSchema = z.object({
   recipeId: DocumentIdSchema,
 });
 export const ReorderMenuRecipesSchema = z.object({
-  recipeIds: MenuRecipeIdsSchema.refine(ids => ids.length > 0, 'At least one recipe ID is required'),
+  recipeIds: UniqueDocumentIdsSchema.refine(ids => ids.length > 0, 'At least one recipe ID is required'),
 });
 
 /**

@@ -1,30 +1,16 @@
 // Menu type definitions
 import type { Recipe } from './recipe';
 import { z } from '@/lib/zod-client';
-import { createDomainNameSchema, DocumentIdSchema } from './recipe';
+import { DocumentIdSchema, domainNameSchema, UniqueDocumentIdsSchema } from '@/lib/domain/schemas';
 
-export const MenuNameSchema = createDomainNameSchema('Menu name');
-export const MenuRecipeIdsSchema = z.array(DocumentIdSchema).superRefine((ids, context) => {
-  const seen = new Set<string>();
-  for (const [index, id] of ids.entries()) {
-    const normalized = id.toLowerCase();
-    if (seen.has(normalized)) {
-      context.addIssue({
-        code: 'custom',
-        path: [index],
-        message: 'A menu cannot contain the same recipe more than once',
-      });
-    }
-    seen.add(normalized);
-  }
-});
+export const MenuNameSchema = domainNameSchema('Menu name');
 export const CreateMenuInputSchema = z.object({
   name: MenuNameSchema,
-  recipeIds: MenuRecipeIdsSchema.optional(),
+  recipeIds: UniqueDocumentIdsSchema.optional(),
 });
 export const MenuChangesSchema = z.object({
   name: MenuNameSchema.optional(),
-  recipeIds: MenuRecipeIdsSchema.optional(),
+  recipeIds: UniqueDocumentIdsSchema.optional(),
 });
 export const UpdateMenuInputSchema = MenuChangesSchema.extend({
   id: DocumentIdSchema,

@@ -11,10 +11,9 @@ import { updateRecipe } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
 import type { UpdateRecipeInput } from '@/types/recipe';
 import { recipeBrowserUrlBuilder } from '../recipe-url';
+import { DocumentIdSchema, HttpUrlSchema } from '@/lib/domain/schemas';
 import { domainErrorToMcpResult } from '../domain-errors';
 import {
-  DocumentIdSchema,
-  HttpUrlSchema,
   IngredientGroupUpdateSchema as DomainIngredientGroupUpdateSchema,
   IngredientGroupSchema,
   RecipeChangesSchema,

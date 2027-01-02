@@ -1,17 +1,14 @@
 // Core type definitions for Recipe Maker
 import { z } from '@/lib/zod-client';
+import {
+  DocumentIdSchema,
+  OptionalHttpUrlSchema,
+  domainNameSchema,
+} from '@/lib/domain/schemas';
 
-export const DocumentIdSchema = z.string().regex(/^[a-f0-9]{24}$/i, 'ID must be a 24-character hexadecimal document ID');
 export const SourceKindSchema = z.enum(['url', 'manual']);
-export function createDomainNameSchema(label: string) {
-  return z.string()
-    .min(1, `${label} is required`)
-    .max(200, 'Name is too long')
-    .refine(value => value.trim().length > 0, `${label} is required`);
-}
-export const RecipeNameSchema = createDomainNameSchema('Recipe name');
-export const HttpUrlSchema = z.url({ protocol: /^https?$/ });
-export const RecipeUrlFieldSchema = HttpUrlSchema.optional().or(z.literal(''));
+export const RecipeNameSchema = domainNameSchema('Recipe name');
+export const RecipeUrlFieldSchema = OptionalHttpUrlSchema;
 export const RecipeOptionalTextSchema = z.string().optional();
 
 export const IngredientGroupSchema = z.object({
