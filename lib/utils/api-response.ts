@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { z, core } from 'zod';
 import { RequestBodyTooLargeError } from '@/lib/security/body-limit';
 import { InvalidJsonBodyError } from './api-request';
+import { DomainError } from '@/lib/domain/errors';
 
 /**
  * Standard API error response
@@ -11,6 +12,7 @@ import { InvalidJsonBodyError } from './api-request';
 export interface ApiError {
   error: string;
   message: string;
+  code?: string;
   details?: unknown;
 }
 
@@ -64,12 +66,12 @@ export function validationErrorResponse(error: z.ZodError<unknown>): NextRespons
     message: err.message,
   }));
 
-  return errorResponse(
-    'Validation Error',
-    'Invalid request data',
-    400,
-    errors
-  );
+  return NextResponse.json({
+    error: 'Validation Error',
+    message: 'Invalid request data',
+    code: 'validation_error',
+    details: errors,
+  }, { status: 400 });
 }
 
 /**
@@ -80,7 +82,21 @@ export function notFoundResponse(resource: string, id?: string): NextResponse {
     ? `${resource} with id '${id}' not found`
     : `${resource} not found`;
 
-  return errorResponse('Not Found', message, 404);
+  return NextResponse.json({
+    error: 'Not Found',
+    message,
+    code: `${resource.toLowerCase()}_not_found`,
+  }, { status: 404 });
+}
+
+export function domainErrorResponse(error: DomainError): NextResponse {
+  const response: ApiError = {
+    error: error.title,
+    message: error.message,
+    code: error.code,
+  };
+  if (error.details) response.details = error.details;
+  return NextResponse.json(response, { status: error.status });
 }
 
 /**
@@ -115,6 +131,9 @@ export function withErrorHandling<T extends unknown[]>(
       }
       if (error instanceof z.ZodError) {
         return validationErrorResponse(error);
+      }
+      if (error instanceof DomainError) {
+        return domainErrorResponse(error);
       }
 
       if (error instanceof Error) {

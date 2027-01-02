@@ -1,5 +1,34 @@
 // Menu type definitions
 import type { Recipe } from './recipe';
+import { z } from '@/lib/zod-client';
+import { createDomainNameSchema, DocumentIdSchema } from './recipe';
+
+export const MenuNameSchema = createDomainNameSchema('Menu name');
+export const MenuRecipeIdsSchema = z.array(DocumentIdSchema).superRefine((ids, context) => {
+  const seen = new Set<string>();
+  for (const [index, id] of ids.entries()) {
+    const normalized = id.toLowerCase();
+    if (seen.has(normalized)) {
+      context.addIssue({
+        code: 'custom',
+        path: [index],
+        message: 'A menu cannot contain the same recipe more than once',
+      });
+    }
+    seen.add(normalized);
+  }
+});
+export const CreateMenuInputSchema = z.object({
+  name: MenuNameSchema,
+  recipeIds: MenuRecipeIdsSchema.optional(),
+});
+export const MenuChangesSchema = z.object({
+  name: MenuNameSchema.optional(),
+  recipeIds: MenuRecipeIdsSchema.optional(),
+});
+export const UpdateMenuInputSchema = MenuChangesSchema.extend({
+  id: DocumentIdSchema,
+});
 
 /**
  * Menu entity - collection of recipes
@@ -19,22 +48,14 @@ export interface MenuWithRecipes extends Menu {
 /**
  * Menu creation input
  */
-export interface CreateMenuInput {
-  name: string;
-  recipeIds?: string[];
-}
+export type CreateMenuInput = z.infer<typeof CreateMenuInputSchema>;
 
 /**
  * Menu update input
  */
-export interface MenuChanges {
-  name?: string;
-  recipeIds?: string[];
-}
+export type MenuChanges = z.infer<typeof MenuChangesSchema>;
 
-export interface UpdateMenuInput extends MenuChanges {
-  id: string;
-}
+export type UpdateMenuInput = z.infer<typeof UpdateMenuInputSchema>;
 
 /**
  * Add recipe to menu input

@@ -7,47 +7,56 @@
  */
 
 import { z } from 'zod';
-import { updateRecipe, RecipeNotFoundError, RecipeUpdateIndexError } from '@/lib/services/recipe-service';
+import { updateRecipe } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
 import type { UpdateRecipeInput } from '@/types/recipe';
 import { recipeBrowserUrlBuilder } from '../recipe-url';
-import { HttpUrlSchema } from '@/lib/utils/validation';
-
-// Zod schema for ingredient groups
-const ingredientGroupSchema = z.object({
-  name: z.string().optional().describe('Optional section name for this ingredient group (e.g., "Sauce", "Dough")'),
-  ingredients: z.array(z.string()).min(1).describe('List of ingredients in this group'),
-});
+import { domainErrorToMcpResult } from '../domain-errors';
+import {
+  DocumentIdSchema,
+  HttpUrlSchema,
+  IngredientGroupUpdateSchema as DomainIngredientGroupUpdateSchema,
+  IngredientGroupSchema,
+  RecipeChangesSchema,
+  RecipeDirectionsSchema,
+  RecipeIngredientsSchema,
+  RecipeNameSchema,
+  RecipeNotesSchema,
+  RecipeOptionalTextSchema,
+  RecipeTagsSchema,
+  StringArrayItemUpdateSchema,
+  SourceKindSchema,
+} from '@/types/recipe';
 
 // Schema for updating an individual item in a string array by index
-const stringItemUpdateSchema = z.object({
-  index: z.number().int().nonnegative().describe('Zero-based index of the item to update'),
-  value: z.string().describe('New value for the item at the given index'),
+const stringItemUpdateSchema = StringArrayItemUpdateSchema.extend({
+  index: StringArrayItemUpdateSchema.shape.index.describe('Zero-based index of the item to update'),
+  value: StringArrayItemUpdateSchema.shape.value.describe('New value for the item at the given index'),
 });
 
 // Schema for updating an individual ingredient group by index
-const ingredientGroupUpdateSchema = z.object({
-  index: z.number().int().nonnegative().describe('Zero-based index of the ingredient group to update'),
-  value: ingredientGroupSchema.describe('New ingredient group value at the given index'),
+const ingredientGroupUpdateSchema = DomainIngredientGroupUpdateSchema.extend({
+  index: DomainIngredientGroupUpdateSchema.shape.index.describe('Zero-based index of the ingredient group to update'),
+  value: IngredientGroupSchema.describe('New ingredient group value at the given index'),
 });
 
 // Zod schema for type-safe arguments
-const updateRecipeSchema = z.object({
-  id: z.string().min(1).describe('ID of the recipe to update'),
-  name: z.string().min(1).optional().describe('New name of the recipe'),
-  prepTime: z.string().optional().describe('Preparation time (e.g., "15 mins", "1 hour")'),
-  cookTime: z.string().optional().describe('Cooking time (e.g., "30 mins", "45 mins")'),
-  totalTime: z.string().optional().describe('Total time (e.g., "1 hour 15 mins")'),
-  servings: z.string().optional().describe('Number of servings (e.g., "4 servings", "8-10 cookies")'),
-  sourceKind: z.enum(['url', 'manual']).optional().describe('Source type: "url" if from a website, "manual" if created manually'),
+const updateRecipeSchema = RecipeChangesSchema.omit({ lastViewed: true }).extend({
+  id: DocumentIdSchema.describe('ID of the recipe to update'),
+  name: RecipeNameSchema.optional().describe('New name of the recipe'),
+  prepTime: RecipeOptionalTextSchema.describe('Preparation time (e.g., "15 mins", "1 hour")'),
+  cookTime: RecipeOptionalTextSchema.describe('Cooking time (e.g., "30 mins", "45 mins")'),
+  totalTime: RecipeOptionalTextSchema.describe('Total time (e.g., "1 hour 15 mins")'),
+  servings: RecipeOptionalTextSchema.describe('Number of servings (e.g., "4 servings", "8-10 cookies")'),
+  sourceKind: SourceKindSchema.optional().describe('Source type: "url" if from a website, "manual" if created manually'),
   previewUrl: HttpUrlSchema.optional().describe('Optional URL to a preview image'),
   source: HttpUrlSchema.optional().describe('Optional source URL if recipe came from a website'),
 
   // Array fields - full replacement
-  ingredients: z.array(ingredientGroupSchema).optional().describe('Replace all ingredient groups with this new list'),
-  directions: z.array(z.string()).optional().describe('Replace all directions with this new list'),
-  tags: z.array(z.string()).optional().describe('Replace all tags with this new list'),
-  notes: z.array(z.string()).optional().describe('Replace all notes with this new list'),
+  ingredients: RecipeIngredientsSchema.optional().describe('Replace all ingredient groups with this new list'),
+  directions: RecipeDirectionsSchema.optional().describe('Replace all directions with this new list'),
+  tags: RecipeTagsSchema.optional().describe('Replace all tags with this new list'),
+  notes: RecipeNotesSchema.optional().describe('Replace all notes with this new list'),
 
   // Array fields - individual item updates (applied after full replacement if both are provided)
   ingredientUpdates: z.array(ingredientGroupUpdateSchema).optional().describe('Update individual ingredient groups by zero-based index. Applied after full replacement if both are provided.'),
@@ -93,11 +102,9 @@ export const updateRecipeTool: MCPTool<typeof updateRecipeSchema> = {
         noteUpdates: args.noteUpdates,
       });
     } catch (error) {
-      if (!(error instanceof RecipeNotFoundError) && !(error instanceof RecipeUpdateIndexError)) throw error;
-      return {
-        content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
-        isError: true,
-      };
+      const result = domainErrorToMcpResult(error);
+      if (result) return result;
+      throw error;
     }
 
     return {

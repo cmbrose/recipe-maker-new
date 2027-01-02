@@ -164,8 +164,9 @@ it('rejects missing scope and expired tokens before dispatch', async () => {
 });
 
 it('serves all tools to a non-Claude SDK client and permits authenticated writes', async () => {
+  const recipeId = 'a'.repeat(24);
   const recipe: Recipe = {
-    id: '123', name: 'Soup', ingredients: [], directions: [], sourceKind: 'manual',
+    id: recipeId, name: 'Soup', ingredients: [], directions: [], sourceKind: 'manual',
     tags: [], notes: [], createdAt: new Date(), updatedAt: new Date(),
   };
   jest.mocked(createRecipe).mockResolvedValue(recipe);
@@ -191,8 +192,8 @@ it('serves all tools to a non-Claude SDK client and permits authenticated writes
     });
     expect(result.isError).not.toBe(true);
     expect(createRecipe).toHaveBeenCalledTimes(1);
-    expect(markRecipeAsViewed).toHaveBeenCalledWith('123');
-    const updated = await client.callTool({ name: 'update_recipe', arguments: { id: '123', name: 'Updated soup' } });
+    expect(markRecipeAsViewed).toHaveBeenCalledWith(recipeId);
+    const updated = await client.callTool({ name: 'update_recipe', arguments: { id: recipeId, name: 'Updated soup' } });
     expect(updated.isError).not.toBe(true);
     expect(updateRecipe).toHaveBeenCalledTimes(1);
     const invalid = await client.callTool({ name: 'create_recipe', arguments: { name: '' } });
