@@ -63,7 +63,6 @@ Confirm the tenant's pricing and client-registration features before use.
    exports.onExecutePostLogin = async (event, api) => {
      const resources = [
        'https://brose-recipes.com/api/mcp',
-       'https://recipe-maker-mcp-staging.proudglacier-af1367a2.centralus.azurecontainerapps.io/api/mcp',
      ];
      if (!resources.includes(event.resource_server?.identifier)) return;
      const user = event.user;
