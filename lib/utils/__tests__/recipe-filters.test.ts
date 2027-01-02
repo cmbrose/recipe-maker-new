@@ -35,3 +35,12 @@ it('validates page sort and source while retaining compatible pagination behavio
   });
   expect(parseRecipeFilters(new URLSearchParams('page=bad&limit=101'))).toEqual({ limit: 100 });
 });
+
+it.each(['0', '-1', '1.5', '12abc', '', ' 1'])('ignores malformed or zero pagination value %j', value => {
+  const params = new URLSearchParams({ page: value, limit: value });
+  expect(parseRecipeFilters(params)).toEqual({});
+});
+
+it('clamps a positive limit while preserving the requested page', () => {
+  expect(parseRecipeFilters(new URLSearchParams('page=999&limit=1000'))).toEqual({ page: 999, limit: 100 });
+});

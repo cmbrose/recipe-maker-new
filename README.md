@@ -150,6 +150,17 @@ The application uses Azure Cosmos DB for NoSQL with Entra authentication.
 See [`scripts/BACKUP.md`](scripts/BACKUP.md) for independent backups, restore
 verification and recovery limitations.
 
+Recipe list queries push exact source and tag predicates to Cosmos, but retrieve
+all matches before applying name search, sorting, and pagination in JavaScript.
+This preserves literal case-insensitive regular-expression matching,
+`localeCompare` name ordering, and viewed-date/null ordering. The API returns
+full recipes, so projecting public fields would only omit legacy fields, not
+the potentially large recipe contents; mutation reads must retain those legacy
+fields for ETag retries. Server-side pagination or narrower projections are
+deferred until their semantics and benefit are demonstrated against
+representative data. Existing malformed or zero pagination values fall back to
+defaults, and positive limits are clamped to 100 for compatibility.
+
 ## Authentication Setup
 
 The application uses Google OAuth for web authentication. Recipe and menu reads

@@ -29,6 +29,14 @@ it('registers tags before creating a recipe and aborts on catalog errors', async
   expect(jest.mocked(ensureTags).mock.invocationCallOrder[1]).toBeLessThan(jest.mocked(createDocument).mock.invocationCallOrder[0]);
 });
 
+it('can leave registered tags when the subsequent recipe write fails', async () => {
+  jest.mocked(newId).mockReturnValue(recipe.id);
+  jest.mocked(createDocument).mockRejectedValueOnce(new Error('recipe write failed'));
+  await expect(createRecipe(recipe)).rejects.toThrow('recipe write failed');
+  expect(ensureTags).toHaveBeenCalledWith(['dinner']);
+  expect(jest.mocked(ensureTags).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(createDocument).mock.invocationCallOrder[0]);
+});
+
 it('validates recipe writes before registering tags or mutating storage', async () => {
   await expect(createRecipe({ ...recipe, name: '' })).rejects.toMatchObject({ name: 'ZodError' });
   expect(ensureTags).not.toHaveBeenCalled();
