@@ -10,34 +10,36 @@ jest.mock('@/lib/services/recipe-service', () => ({
 
 beforeEach(() => jest.resetAllMocks());
 
+const id = 'a'.repeat(24);
+
 it('uses the URL id, not a conflicting body id, for recipe updates', async () => {
   jest.mocked(requireAuth).mockResolvedValue(null);
-  jest.mocked(getRecipe).mockResolvedValue({ id: 'target' } as Awaited<ReturnType<typeof getRecipe>>);
-  const request = new NextRequest('https://example.com/api/recipes/target', {
-    method: 'PUT', body: JSON.stringify({ id: 'other', name: 'Soup' }),
+  jest.mocked(getRecipe).mockResolvedValue({ id } as Awaited<ReturnType<typeof getRecipe>>);
+  const request = new NextRequest(`https://example.com/api/recipes/${id}`, {
+    method: 'PUT', body: JSON.stringify({ id: 'b'.repeat(24), name: 'Soup' }),
   });
 
-  expect((await PUT(request, { params: Promise.resolve({ id: 'target' }) })).status).toBe(200);
-  expect(updateRecipe).toHaveBeenCalledWith({ id: 'target', name: 'Soup' });
+  expect((await PUT(request, { params: Promise.resolve({ id }) })).status).toBe(200);
+  expect(updateRecipe).toHaveBeenCalledWith({ id, name: 'Soup' });
 });
 
 it('does not mark a recipe viewed for a session that is no longer allowed', async () => {
-  jest.mocked(getRecipe).mockResolvedValue({ id: 'target' } as Awaited<ReturnType<typeof getRecipe>>);
+  jest.mocked(getRecipe).mockResolvedValue({ id } as Awaited<ReturnType<typeof getRecipe>>);
   jest.mocked(getAllowedSession).mockResolvedValue(null);
-  const request = new NextRequest('https://example.com/api/recipes/target');
-  expect((await GET(request, { params: Promise.resolve({ id: 'target' }) })).status).toBe(200);
+  const request = new NextRequest(`https://example.com/api/recipes/${id}`);
+  expect((await GET(request, { params: Promise.resolve({ id }) })).status).toBe(200);
   expect(markRecipeAsViewed).not.toHaveBeenCalled();
 });
 
 it('passes explicit empty optional fields through an update', async () => {
   jest.mocked(requireAuth).mockResolvedValue(null);
-  jest.mocked(getRecipe).mockResolvedValue({ id: 'target' } as Awaited<ReturnType<typeof getRecipe>>);
-  const request = new NextRequest('https://example.com/api/recipes/target', {
+  jest.mocked(getRecipe).mockResolvedValue({ id } as Awaited<ReturnType<typeof getRecipe>>);
+  const request = new NextRequest(`https://example.com/api/recipes/${id}`, {
     method: 'PUT',
     body: JSON.stringify({ prepTime: '', cookTime: '', totalTime: '', servings: '', previewUrl: '', source: '' }),
   });
-  expect((await PUT(request, { params: Promise.resolve({ id: 'target' }) })).status).toBe(200);
+  expect((await PUT(request, { params: Promise.resolve({ id }) })).status).toBe(200);
   expect(updateRecipe).toHaveBeenCalledWith({
-    id: 'target', prepTime: '', cookTime: '', totalTime: '', servings: '', previewUrl: '', source: '',
+    id, prepTime: '', cookTime: '', totalTime: '', servings: '', previewUrl: '', source: '',
   });
 });

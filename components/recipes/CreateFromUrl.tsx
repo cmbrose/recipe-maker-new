@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { SUPPORTED_RECIPE_SITES } from '@/lib/scrapers/supported-sites';
+import { useCreateRecipeFromUrl } from '@/lib/hooks/useRecipes';
 
 interface CreateFromUrlProps {
     onSuccess?: (recipeId: string) => void;
@@ -25,7 +26,7 @@ export function CreateFromUrl({ onSuccess, initialUrl = '' }: CreateFromUrlProps
     const router = useRouter();
     const { status } = useSession();
     const [url, setUrl] = useState(initialUrl);
-    const [isLoading, setIsLoading] = useState(false);
+    const importMutation = useCreateRecipeFromUrl();
     const [error, setError] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -50,24 +51,8 @@ export function CreateFromUrl({ onSuccess, initialUrl = '' }: CreateFromUrlProps
             return;
         }
 
-        setIsLoading(true);
-
         try {
-            const response = await fetch('/api/recipes/from-url', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ url }),
-            });
-
-            if (!response.ok) {
-                const error = await response.json().catch(() => ({ error: 'Failed to fetch recipe' }));
-                throw new Error(error.message || error.error || 'Failed to scrape recipe from URL');
-            }
-
-            const data = await response.json();
-            const recipe = data.data || data;
+            const recipe = await importMutation.mutateAsync(url);
 
             // Success! Redirect to the new recipe or call onSuccess callback
             if (onSuccess) {
@@ -77,10 +62,9 @@ export function CreateFromUrl({ onSuccess, initialUrl = '' }: CreateFromUrlProps
             }
         } catch (err) {
             setError(err instanceof Error ? err.message : 'An unexpected error occurred');
-        } finally {
-            setIsLoading(false);
         }
     };
+    const isLoading = importMutation.isPending;
 
     return (
         <Card>

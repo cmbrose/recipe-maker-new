@@ -6,6 +6,9 @@ import { getScraperForUrl, isUrlSupported } from '../scrapers';
 import { fetchHtml } from '../scrapers/utils';
 import { UnsupportedSiteError, ParsingError, ScraperError } from '@/types/scraper';
 import type { Recipe } from '@/types/recipe';
+import { CreateRecipeInputSchema } from '@/types/recipe';
+import { DuplicateRecipeSourceError } from '@/lib/domain/errors';
+import type { RecipeScraperResult } from '@/types/scraper';
 
 /**
  * Create a recipe from a URL by scraping it
@@ -18,7 +21,7 @@ export async function createRecipeFromUrl(url: string): Promise<Recipe> {
   // Check if recipe already exists
   const existing = await getRecipeByUrl(normalizedUrl);
   if (existing) {
-    throw new Error(`Recipe from this URL already exists (ID: ${existing.id})`);
+    throw new DuplicateRecipeSourceError(existing.id);
   }
 
   // Get scraper for this URL
@@ -27,43 +30,10 @@ export async function createRecipeFromUrl(url: string): Promise<Recipe> {
     throw new UnsupportedSiteError(normalizedUrl);
   }
 
+  let scraped: RecipeScraperResult;
   try {
-    // Fetch HTML
     const html = await fetchHtml(normalizedUrl, isUrlSupported);
-
-    // Parse recipe
-    const scraped = await scraper.parser(html);
-
-    // Validate required fields
-    if (!scraped.name) {
-      throw new ParsingError(normalizedUrl, scraper.name, 'Recipe name not found');
-    }
-
-    if (!scraped.ingredients || scraped.ingredients.length === 0) {
-      throw new ParsingError(normalizedUrl, scraper.name, 'No ingredients found');
-    }
-
-    if (!scraped.directions || scraped.directions.length === 0) {
-      throw new ParsingError(normalizedUrl, scraper.name, 'No directions found');
-    }
-
-    // Create recipe in database
-    const recipe = await createRecipe({
-      name: scraped.name,
-      prepTime: scraped.prepTime,
-      cookTime: scraped.cookTime,
-      totalTime: scraped.totalTime,
-      servings: scraped.servings,
-      ingredients: scraped.ingredients,
-      directions: scraped.directions,
-      previewUrl: scraped.previewUrl,
-      source: normalizedUrl,
-      sourceKind: 'url',
-      tags: [],
-      notes: [],
-    });
-
-    return recipe;
+    scraped = await scraper.parser(html);
   } catch (error) {
     if (error instanceof ScraperError) {
       throw error;
@@ -79,6 +49,27 @@ export async function createRecipeFromUrl(url: string): Promise<Recipe> {
 
     throw new ParsingError(normalizedUrl, scraper.name, 'Unknown error occurred');
   }
+
+  const validation = CreateRecipeInputSchema.safeParse({
+    name: scraped.name,
+    prepTime: scraped.prepTime,
+    cookTime: scraped.cookTime,
+    totalTime: scraped.totalTime,
+    servings: scraped.servings,
+    ingredients: scraped.ingredients,
+    directions: scraped.directions,
+    previewUrl: scraped.previewUrl,
+    source: normalizedUrl,
+    sourceKind: 'url',
+    tags: [],
+    notes: [],
+  });
+  if (!validation.success) {
+    const details = validation.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+    throw new ParsingError(normalizedUrl, scraper.name, details);
+  }
+
+  return createRecipe(validation.data);
 }
 
 /**

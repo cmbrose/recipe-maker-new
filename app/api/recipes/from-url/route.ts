@@ -73,19 +73,6 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
       return errorResponse('Scraper Error', error.message, 400, { url });
     }
 
-    // Handle duplicate recipe error
-    if (error instanceof Error && error.message.includes('already exists')) {
-      const match = error.message.match(/ID: ([a-f0-9]+)/);
-      const recipeId = match?.[1];
-
-      return errorResponse(
-        'Duplicate Recipe',
-        'A recipe from this URL already exists',
-        409,
-        { recipeId }
-      );
-    }
-
     // Re-throw for general error handler
     throw error;
   }

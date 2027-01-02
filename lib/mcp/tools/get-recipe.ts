@@ -7,6 +7,8 @@
 import { z } from 'zod';
 import { getRecipe } from '@/lib/services/recipe-service';
 import type { MCPTool } from '../types';
+import { RecipeNotFoundError } from '@/lib/domain/errors';
+import { domainErrorToMcpResult } from '../domain-errors';
 
 // Zod schema for type-safe arguments
 const getRecipeSchema = z.object({
@@ -19,17 +21,17 @@ export const getRecipeTool: MCPTool<typeof getRecipeSchema> = {
   description: 'Retrieve the full details of a single recipe by its ID. The ID can be obtained from the list_recipes tool.',
   inputSchema: getRecipeSchema,
   handler: async (args) => {
-    const recipe = await getRecipe(args.id);
+    let recipe;
+    try {
+      recipe = await getRecipe(args.id);
+    } catch (error) {
+      const result = domainErrorToMcpResult(error);
+      if (result) return result;
+      throw error;
+    }
 
     if (!recipe) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({"error": "Recipe not found."}),
-          },
-        ],
-      };
+      return domainErrorToMcpResult(new RecipeNotFoundError(args.id));
     }
 
     // Return result in MCP format

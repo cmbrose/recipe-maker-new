@@ -20,8 +20,9 @@ Filters:
 
 | Parameter | Meaning |
 | --- | --- |
-| `search` | Name substring. The database query is case-sensitive. |
+| `search` | Case-insensitive name substring. |
 | `tags` | Comma-separated or repeated parameter; all tags must match exactly. |
+| `tag` | Repeated literal tags, including commas; combined with `tags` using AND logic. |
 | `sourceKind` | `url` or `manual`. |
 | `sort` | `name-asc`, `name-desc`, `created-asc`, `created-desc`, `viewed-asc`, or `viewed-desc`; default `created-desc`. |
 | `page` | Positive integer; default 1. |
@@ -43,12 +44,13 @@ the returned object is read before that update.
 ### Create: `POST /recipes`
 
 Returns 201 with the created recipe. `name`, `sourceKind`, at least one
-ingredient group, and at least one nonempty direction are required.
-`sourceKind` is `manual` or `url`. Each group has an optional `name` and an
-`ingredients` array of nonempty strings. Optional fields include `prepTime`,
-`cookTime`, `totalTime`, `servings`, `previewUrl`, `source`, `tags`, and
-`notes`; the two URL fields must be HTTP(S) URLs or empty strings. Tags and
-notes default to empty arrays.
+ingredient group, and at least one direction are required. The name must
+contain non-whitespace text and be at most 200 characters. Each group has an
+optional `name` and at least one ingredient; ingredients and directions
+must contain non-whitespace text. `sourceKind` is `manual` or `url`.
+Optional fields include `prepTime`, `cookTime`, `totalTime`, `servings`,
+`previewUrl`, `source`, `tags`, and `notes`; the two URL fields must be
+HTTP(S) URLs or empty strings. Tags and notes default to empty arrays.
 
 ```json
 {
@@ -64,13 +66,16 @@ notes default to empty arrays.
 
 Returns the updated recipe. Fields from create are optional; `lastViewed` may
 also be an ISO date-time string. The path supplies the ID. Omit a field to
-leave it unchanged; an empty string clears an optional text field. Array
-fields replace the existing arrays. A valid missing recipe returns 404.
+leave it unchanged; an empty string clears an optional text or URL field. Array
+fields replace the existing arrays; ingredients and directions cannot be
+cleared. A valid missing recipe returns 404.
 
 ### Delete: `DELETE /recipes/:id`
 
 Returns `{"data":{"success":true,"id":"..."}}`; a valid missing recipe
-returns 404. Deleting a recipe does not remove its ID from menus.
+returns 404. Deleting a recipe retains its ID in menus. Populated menu
+responses omit the missing recipe, and the UI presents it as unavailable for
+removal.
 
 ### Import: `POST /recipes/from-url`
 
@@ -90,8 +95,8 @@ Returns `{"data":["breakfast","dinner"]}`, the sorted unique recipe tags.
 `q` is required. Whitespace-separated `tag:value` tokens select exact tags
 with AND logic; the remaining words form a name search. The endpoint accepts
 `sourceKind`, `sort`, `page`, and `limit` as above. The `q` search and tags
-replace any `search` and `tags` query parameters. The response is the list
-envelope above.
+replace any `search`, `tag`, and `tags` query parameters. The response is the
+list envelope above.
 
 ```bash
 curl 'http://localhost:3000/api/recipes/search?q=tag:dinner+chicken&page=1'
@@ -117,20 +122,27 @@ and is capped at 100. Returns `{"data":[...]}`.
 | `PUT /menus/:id/recipes` | Accepts `{"recipeIds":["507f1f77bcf86cd799439011"]}`; replaces the list and requires at least one item. Returns the menu. |
 | `POST /menus/:id/clear` | Empties the list and returns the menu. |
 
-Menu name must be nonempty. The current write paths do not validate that
-referenced recipe IDs exist or that a replacement is a permutation of the
-previous list. A menu detail lookup supports at most 100 distinct recipe IDs.
+Menu names must contain non-whitespace text and be at most 200 characters.
+Recipe IDs must be valid and unique, ignoring case. Create and add require
+referenced recipes to exist; updates may retain missing IDs only if they were
+already present in that menu. Reordering replaces the list and may include
+existing references to deleted recipes; it is not required to be a permutation
+of the previous list. Use clear to remove all recipes through the reorder
+surface.
 
 ## Errors and operational endpoints
 
-REST errors generally use `{"error":"...","message":"...","details":...}`;
-`details` is optional. Validation errors are 400 and include a list of
-`{"field":"...","message":"..."}` entries. Malformed JSON is 400; absent
-sessions are 401, and no-longer-allowlisted users are 403. Requests over 1 MiB
-return 413; rate-limited requests return 429 and `Retry-After`.
+REST errors generally use `{"error":"...","message":"...","code":"...","details":...}`;
+`code` and `details` are optional. Validation errors are 400 with code
+`validation_error` and a list of `{"field":"...","message":"..."}` entries.
+Domain errors include `invalid_document_id` (400), `recipe_not_found` and
+`menu_not_found` (404), `menu_recipe_not_found` (404, with `recipeId` in
+details), and `duplicate_recipe_source` (409, with `recipeId` in details).
+Malformed JSON is 400; absent sessions are 401, and no-longer-allowlisted users
+are 403. Requests over 1 MiB return 413; rate-limited requests return 429 and
+`Retry-After`.
 
-Not every missing or malformed ID is mapped to 404: currently invalid IDs and
-some missing-menu mutations can produce a generic 500. Unexpected errors use
+Unexpected errors use
 `{"error":"Internal Server Error","message":"An unexpected error occurred"}`
 (development may include `details`). Maintenance mode and proxy rejections
 can return plain text instead of the REST envelope.

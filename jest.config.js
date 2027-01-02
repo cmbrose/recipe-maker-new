@@ -8,6 +8,7 @@ const createJestConfig = nextJest({
 
 // Add any custom config to be passed to Jest
 const customJestConfig = {
+  coverageProvider: 'v8',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'node',
   modulePathIgnorePatterns: ['<rootDir>/.next/standalone/'],
@@ -19,9 +20,17 @@ const customJestConfig = {
     '**/__tests__/**/*.test.tsx',
   ],
   collectCoverageFrom: [
+    'app/**/*.{ts,tsx}',
+    'scripts/**/*.{js,ts,tsx}',
     'lib/**/*.{ts,tsx}',
     'components/**/*.{ts,tsx}',
+    'auth.ts',
+    'instrumentation.ts',
+    'proxy.ts',
+    '!**/__tests__/**',
+    '!**/*.{test,spec}.{js,ts,tsx}',
     '!**/*.d.ts',
+    '!**/fixtures/**',
     '!**/node_modules/**',
   ],
 }
