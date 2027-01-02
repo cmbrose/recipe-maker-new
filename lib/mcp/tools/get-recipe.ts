@@ -18,6 +18,7 @@ const getRecipeSchema = z.object({
 // Tool definition
 export const getRecipeTool: MCPTool<typeof getRecipeSchema> = {
   name: 'get_recipe',
+  annotations: { readOnlyHint: true, openWorldHint: false },
   description: 'Retrieve the full details of a single recipe by its ID. The ID can be obtained from the list_recipes tool.',
   inputSchema: getRecipeSchema,
   handler: async (args) => {

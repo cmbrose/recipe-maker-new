@@ -4,8 +4,13 @@ The MCP endpoint is `https://brose-recipes.com/api/mcp`. It uses the official
 SDK's Streamable HTTP transport and accepts OAuth access tokens for **every**
 operation, including listing tools and recipes. Browser NextAuth cookies are
 not MCP credentials. Authorized users can call `list_recipes`, `get_recipe`,
-`create_recipe`, `update_recipe`, `list_tags`, and `delete_tag`. The SDK negotiates modern and supported
-legacy Streamable HTTP protocol versions.
+`create_recipe`, `update_recipe`, `list_tags`, and `delete_tag`. The SDK
+negotiates modern and supported legacy Streamable HTTP protocol versions.
+
+Tool discovery marks `list_recipes`, `get_recipe`, and `list_tags` as read-only.
+`create_recipe` is a non-destructive write. `update_recipe` and `delete_tag`
+are marked destructive because they can overwrite or remove existing data.
+These are client hints; they do not change server authorization.
 
 `list_recipes` accepts search, tags, source kind, sort, page and limit filters.
 `get_recipe` takes a recipe ID. `create_recipe` takes a name, ingredient groups

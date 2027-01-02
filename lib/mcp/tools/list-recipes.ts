@@ -25,6 +25,7 @@ const listRecipesSchema = z.object({
 // Tool definition
 export const listRecipesTool: MCPTool<typeof listRecipesSchema> = {
   name: 'list_recipes',
+  annotations: { readOnlyHint: true, openWorldHint: false },
   description: 'List recipes with optional filtering, sorting, and pagination. Returns recipes matching the specified criteria.',
   inputSchema: listRecipesSchema,
   handler: async (args) => {
