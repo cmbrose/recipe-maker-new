@@ -15,9 +15,10 @@ import { createRecipe, markRecipeAsViewed } from '@/lib/services/recipe-service'
 
 const mockCreateRecipe = createRecipe as jest.MockedFunction<typeof createRecipe>;
 const mockMarkRecipeAsViewed = markRecipeAsViewed as jest.MockedFunction<typeof markRecipeAsViewed>;
+const createdRecipeId = 'c'.repeat(24);
 
 const createdRecipe: Recipe = {
-  id: 'recipe123',
+  id: createdRecipeId,
   name: 'Chocolate Chip Cookies',
   ingredients: [{ name: 'Main', ingredients: ['2 cups flour', '1 cup sugar'] }],
   directions: ['Mix ingredients', 'Bake at 375°F for 10 mins'],
@@ -78,14 +79,14 @@ describe('create_recipe tool', () => {
       const body = JSON.parse(result.content[0].text);
       expect(body.success).toBe(true);
       expect(body.message).toContain('created');
-      expect(body.recipe.id).toBe('recipe123');
+      expect(body.recipe.id).toBe(createdRecipeId);
       expect(body.recipe.name).toBe('Chocolate Chip Cookies');
     });
 
     it('marks the recipe as viewed after creation', async () => {
       await createRecipeTool.handler(validArgs);
 
-      expect(mockMarkRecipeAsViewed).toHaveBeenCalledWith('recipe123');
+      expect(mockMarkRecipeAsViewed).toHaveBeenCalledWith(createdRecipeId);
     });
 
     it('marks the recipe as viewed after createRecipe resolves', async () => {
@@ -107,7 +108,7 @@ describe('create_recipe tool', () => {
       const result = await createRecipeTool.handler(validArgs);
 
       const body = JSON.parse(result.content[0].text);
-      expect(body.recipe.browserUrl).toBe('https://staging.example.com/recipes/recipe123');
+      expect(body.recipe.browserUrl).toBe(`https://staging.example.com/recipes/${createdRecipeId}`);
     });
   });
 });
